@@ -166,19 +166,19 @@ if __name__ == "__main__":
     while True:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        # --- 1️⃣ AFL++ fuzzer stats ---
+        # --- 1 AFL++ fuzzer stats ---
         stats = parse_fuzzer_stats(FUZZER_STATS)
         if not stats:
             time.sleep(INTERVAL)
             continue
 
-        # --- 2️⃣ Line & Branch Coverage ---
+        # --- 2 Line & Branch Coverage ---
         line_cov, branch_cov = collect_llvm_coverage()
 
-        # --- 3️⃣ System Stats ---
+        # --- 3 System Stats ---
         cpu, mem, load = collect_system_stats()
 
-        # --- 4️⃣ Combine all metrics ---
+        # --- 4 Combine all metrics ---
         record = {
             # AFL++ runtime stats
             "timestamp": timestamp,
@@ -243,11 +243,11 @@ if __name__ == "__main__":
 
         all_records.append(record)
 
-        # --- 5️⃣ Write CSV ---
+        # --- 5️ Write CSV ---
         df = pd.DataFrame(all_records)
         df.to_csv(OUTPUT_CSV, index=False)
 
-        # --- 6️⃣ Live log ---
+        # --- 6️ Live log ---
         print(
             f"[+] {timestamp} | Execs={record['execs_done']}, Bitmap={record['bitmap_cvg(%)']}%, "
             f"LineCov={line_cov}%, BranchCov={branch_cov}% | CPU={cpu:.1f}% | Mem={mem:.1f}%"
