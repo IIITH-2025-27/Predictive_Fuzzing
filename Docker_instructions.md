@@ -1,0 +1,55 @@
+## Instructions for docker container on your system
+
+
+### Step 01
+**Install docker desktop**  
+
+### Step 02
+Make a folder named sudopp or any other name and give path to folder here form root and run the below command to mount a docker container on the folder named sudopp.  
+
+Run:
+```bash
+docker run -it --name fuzzdev -v {project folder location}/sudopp:/mnt/sudopp ubuntu:22.04 bash
+
+for example,
+docker run -it --name fuzzdev -v /mnt/d/Courses/SSD/Project/SD_Project/sudopp:/mnt/sudopp ubuntu:22.04 bash
+```
+This would make a container named fuzzdev
+
+### Step 03
+Install required dependencies
+```bash
+apt update && apt install -y build-essential clang llvm lld make git cmake automake autoconf libtool ninja-build python3 python3-pip
+```
+At last after running the command it'll say done
+
+### Step 04
+Clone AFL++ from git
+```bash
+git clone https://github.com/AFLplusplus/AFLplusplus.git
+```
+Inside container change directory to AFLplusplus using below command.
+```
+cd AFLplusplus
+```
+
+### Step 05
+Run below command to install AFL++
+```
+make clean && make all-noqemu && make install
+```
+
+### Step 06
+Make the required directories using below command
+```
+mkdir -p /fuzzroot/in /fuzzroot/out /fuzzroot/coverage_raw /fuzzroot/coverage_html
+```
+
+### Step 07
+Make a folder named 'in' inside sudopp app and make a file named seed.txt inside 'in' folder
+
+### Step 08
+Move seed.txt to /fuzzroot/in using below command
+```
+mv /mnt/sudopp/in/* /fuzzroot/in/
+```
