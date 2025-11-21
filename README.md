@@ -75,14 +75,3 @@ time_seconds,line_coverage,branch_coverage,crashes,unique_crashes,executions
 120,58.5,35.8,2,1,10000
 180,59.1,36.5,5,2,15000
 ```
-
-## Supported Fuzzers
-
-- AFL++
-- LibFuzzer (partial support)
-- Honggfuzz (with stats file)
-- Custom fuzzers (with compatible output format)
-
-## License
-
-MIT
