@@ -9,6 +9,9 @@ Make a folder named sudopp or any other name and give path to folder here form r
 
 Run:
 ```bash
+docker run -it --name fuzzdev -v {project folder location}/sudopp:/mnt/sudopp ubuntu:22.04 bash
+
+for example,
 docker run -it --name fuzzdev -v /mnt/d/Courses/SSD/Project/SD_Project/sudopp:/mnt/sudopp ubuntu:22.04 bash
 ```
 This would make a container named fuzzdev
