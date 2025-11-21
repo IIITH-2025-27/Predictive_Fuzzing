@@ -53,3 +53,42 @@ Move seed.txt to /fuzzroot/in using below command
 ```
 mv /mnt/sudopp/in/* /fuzzroot/in/
 ```
+
+### Step 09
+Install some more dependencies
+```
+apt update && apt install -y libreadline-dev libncursesw5-dev libtinfo5
+```
+
+### Step 10
+Make sure to have fuzzed files in your sudopp folder on your system
+**commands.cpp**, **commands.h**, and **shell.cpp**.  
+These files are available in main branch on github in Fuzzed_Files folder.
+
+### Step 11
+Run the AFL++
+```
+cd /mnt/sudopp && afl-clang-fast++ -g -O0 -std=c++17 -fprofile-instr-generate -fcoverage-mapping -D__AFL_HAVE_MANUAL_CONTROL shell.cpp commands.cpp -o /fuzzroot/shell_afl -lreadline -lhistory -lstdc++fs
+```
+
+### Step 12
+Now open another terminal and run this
+```
+docker exec -it fuzzdev bash
+```
+This will open an image of docker in another terminal.
+
+### Step 13
+make sure to have **collection_script_raw.py** file in sudopp folder and run following commands.
+```
+pip3 install pandas
+```
+```
+pip3 install psutil
+```
+
+### Step 14
+Run the below command to collect raw data from AFL++
+```
+python3 collection_script_raw.py
+```
