@@ -79,7 +79,7 @@ docker exec -it fuzzdev bash
 This will open an image of docker in another terminal.
 
 ### Step 13
-make sure to have **collection_script_raw.py** file in sudopp folder and run following commands.
+make sure to have **collection_script_raw.py** file in sudopp folder and run following commands. You can download above file from **Collection_Scripts** folder on github.
 ```
 pip3 install pandas
 ```
