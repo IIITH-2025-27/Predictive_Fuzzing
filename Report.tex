@@ -1,0 +1,221 @@
+% VidyaVichar Code Similarity Analysis Report
+\documentclass[12pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{listings}
+
+% Colors
+\definecolor{primarycolor}{RGB}{0,51,102}
+\definecolor{secondarycolor}{RGB}{204,0,0}
+
+% Header and Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small FuzzViz Technical Report}
+\fancyhead[R]{\small CS6.302 - SSD Project}
+\fancyfoot[C]{\thepage}
+
+% Title formatting
+\titleformat{\section}{\Large\bfseries\color{primarycolor}}{\thesection}{1em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{primarycolor}}{\thesubsection}{1em}{}
+
+% Hyperlink setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primarycolor,
+    urlcolor=blue,
+    citecolor=primarycolor
+}
+
+\begin{document}
+
+% Title Page
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge\bfseries FuzzViz Technical Report\par}
+    \vspace{0.5cm}
+    {\Large VidyaVichar MERN Stack Project\par}
+    \vspace{0.3cm}
+    {\large Analysis of 18 Team Implementations\par}
+    
+    \vspace{2cm}
+    
+    \includegraphics[width=0.8\textwidth]{logo.jpg}
+    % If no logo, comment out above line
+    
+    \vspace{2cm}
+    
+    {\Large\textbf{Course:} CS6.302 - Software System Development\par}
+    \vspace{0.5cm}
+    {\Large\textbf{SSD Course Project}\par}
+    
+    \vfill
+    
+    {\large Submitted by:\par}
+    {\Large Abhay Sharma\par}
+    {\large 2025201014\par}
+    
+    \vspace{1cm}
+    
+    {\large November 2025\par}
+\end{titlepage}
+
+% Table of Contents
+\tableofcontents
+\newpage
+
+\section{Introduction}
+Fuzz testing is a highly effective heuristic technique for discovering security-critical software defects. However, the operational efficiency of fuzzing campaigns is severely limited by a lack of observability and predictive capability. This project introduces a novel framework that transforms \textbf{stochastic black-box testing} into an \textbf{observable, measurable, and predictable process} using advanced data analytics and machine learning. The solution comprises a real-time visualization dashboard for key performance indicators and a predictive model to forecast future coverage growth, enabling optimized resource allocation and data-driven termination decisions.
+
+\subsection{Limitations in Fuzzing}
+
+Fuzz testing, particularly coverage-guided approaches (e.g., AFL, LibFuzzer), relies on maximizing the exploration of the target program's execution space. The current state of practice suffers from critical operational limitations stemming from the black-box nature of the process:
+
+\begin{itemize}
+    \item \textbf{Campaign Duration Optimization:} Determining the optimal campaign duration is a fundamental problem. Without objective metrics, practitioners face risks of:
+    \begin{itemize}
+        \item \textbf{Premature Termination:} Halting the campaign before reaching crucial, deep-seated code paths.
+        \item \textbf{Inefficient Over-Fuzzing:} Wasting substantial computational cycles on diminishing returns after the coverage curve has plateaued.
+    \end{itemize}
+    \item \textbf{Plateau Identification:} The moment the rate of new code path discovery plateaus is a vital inflection point. This state is difficult to confirm in real-time, necessitating interpretation of complex, raw status files.
+    \item \textbf{Real-time Observability Deficiencies:} Existing fuzzer outputs provide minimal context, complicating the interpretation of crucial metrics like \textbf{execution speed}, \textbf{map density}, and \textbf{stability} in relation to the target's internal Control Flow Graph (CFG).
+\end{itemize}
+
+\subsection{Proposed Solution}
+
+This project introduces a two-pronged solution to convert raw fuzzer metrics into actionable intelligence, thereby establishing a \textbf{data-driven methodology for fuzzing campaign management}.
+
+\subsubsection{Real-Time Fuzzing Observability Dashboard}
+
+A robust visualization platform is developed to continuously monitor and aggregate key metrics extracted from the fuzzer's shared memory and status files.
+
+\begin{itemize}
+    \item \textbf{Key Performance Indicators (KPIs):} The dashboard will track and display normalized, time-series metrics:
+    \begin{itemize}
+        \item \textbf{Cumulative Edge Coverage:} The total number of unique execution paths discovered over time, representing the core metric of progress.
+        \item \textbf{Coverage Growth Rate ($\frac{dC}{dt}$):} The derivative of the coverage function, providing immediate, quantitative insight into the campaign's current vitality.
+        
+    \end{itemize}
+    \item \textbf{Significance:} This real-time system provides the instantaneous \textbf{situational awareness} necessary for security engineers to determine if the fuzzer is exploring novel code regions or is stuck in a localized search space.
+\end{itemize}
+
+\subsection{Machine Learning-Based Coverage Prediction}
+
+A novel Machine Learning (ML) model will be integrated into the dashboard to forecast the future performance and resource requirements of the fuzzing campaign.
+
+\begin{itemize}
+    \item \textbf{Input Features:} The model will be trained on comprehensive time-series data, incorporating features such as:
+    \begin{itemize}
+        \item Recent history of coverage growth and plateau behavior.
+        \item Fuzzing strategy yield (e.g., effectiveness of bit flips, splicing, and havoc stages).
+        \item Target binary complexity features (e.g., size, number of basic blocks).
+    \end{itemize}
+    \item \textbf{Predictive Model:} A \textbf{time-series forecasting model} (e.g., Long Short-Term Memory (LSTM) network or a refined asymptotic growth model) will be employed to predict:
+    \begin{itemize}
+        \item The \textbf{asymptotic maximum coverage} attainable.
+        \item The \textbf{time-to-plateau} ($\tau$) for the current fuzzing strategy.
+    \end{itemize}
+    \item \textbf{Significance:} This predictive capability transforms fuzzing from a reactive to a \textbf{proactive process}. It allows for the objective optimization of computational resource allocation and supports evidence-based strategic decisions on campaign termination or strategy switching.
+\end{itemize}
+
+\section{On the Limitations of $R^2$ in Predicting Future Fuzzing Progress}
+
+A common regression metric used in machine learning literature is the coefficient of determination ($R^2$). 
+However, when forecasting the \textit{future coverage gain} during a fuzzing campaign, the $R^2$ value may appear low,
+even for models that perform well in practical stop/continue decision-making.
+
+\subsection{Variance Collapse during Plateau Phases}
+In this work, the regression target is defined as the projected improvement in line coverage:
+
+\[
+y(t) = C(t + \Delta t) - C(t)
+\]
+
+where $C(\cdot)$ denotes the observed line coverage at time $t$, and 
+$\Delta t$ is a future prediction horizon (e.g., 2 hours).  
+During fuzzing plateau phases, coverage growth stagnates such that:
+
+\[
+y(t) \approx 0 \quad \forall \, t \ge t_{\text{plateau}}
+\]
+
+As a result, the ground truth exhibits extremely low variance:
+
+\[
+Var(y) \to 0
+\]
+
+Since $R^2$ is defined as:
+
+\[
+R^2 = 1 - \frac{\text{MSE}}{Var(y)}
+\]
+
+a diminishing denominator directly amplifies the influence of even
+small prediction errors, often yielding unstable or even negative $R^2$ values:
+
+\[
+R^2 \to \text{low or negative} \quad \text{as } Var(y) \to 0
+\]
+
+Thus, a low $R^2$ does not imply an inaccurate model, but rather an 
+inherent mathematical limitation when the prediction target possesses nearly zero variance.
+
+\subsection{Stochasticity of Future Coverage Exploration}
+
+Unlike traditional time-series tasks, fuzzing behavior is highly stochastic.
+Different executions of the same fuzzer on the same program (but with different random seeds)
+can produce entirely different code coverage trajectories.
+The model trained on one run may not fully generalize the underlying 
+exploration dynamics of another run.  
+This inter-run variability reduces the correlation between predictions and ground truth,
+again suppressing $R^2$ despite reasonable absolute prediction errors.
+
+\subsection{Why $R^2$ is Not the Appropriate Objective}
+
+The objective of this prediction task is not to estimate specific numerical improvements 
+(e.g., whether line coverage increases by $0.02\%$ or $0.05\%$),
+but instead to answer a more actionable question:
+
+\begin{quote}
+\textit{Is additional fuzzing likely to yield any meaningful coverage improvements?}
+\end{quote}
+
+To support this decision, the following model behaviors are more critical:
+
+\begin{itemize}
+  \item Accurate classification of improvement vs.\ plateau phases
+  \item Estimation of remaining improvement potential
+  \item Robust trend forecasting across warm-up, growth, and plateau regions
+  \item Low mean absolute error (MAE) on future coverage gains
+\end{itemize}
+
+These properties directly determine the utility of the model in a fuzzing workflow,
+particularly for resource-aware fuzzing where early termination is beneficial.
+
+Thus, even though $R^2$ may be low due to \textit{variance collapse},
+the model remains highly effective for identifying fuzzing plateaus 
+and supporting informed termination decisions.
+
+\subsection{Conclusion}
+In summary, low $R^2$ values in this context are not indicative of model failure.
+Instead, they emerge as a natural consequence of the mathematical definition of $R^2$
+combined with the stagnating nature of fuzzing progress.
+MAE and plateau detection performance are therefore more meaningful indicators 
+of success for this problem domain.
+
+\end{document}
