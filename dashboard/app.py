@@ -496,28 +496,29 @@ st.markdown("---")
 
 if is_plateau:
     status_msg = f"""
-    🛑 PLATEAU DETECTED — Recommended to stop fuzzing.
-
-    Analysis:
-    - Hybrid stop score (last): {stop_score_last:.3f} (threshold: {STOP_SCORE_THRESHOLD:.2f})
-    - Remaining potential (global): {remaining_cov:.2f}% ({potential_frac*100:.2f}% of max)
-    - Decision confidence: {confidence*100:.1f}%
-    - Warm-up ended at: {warmup_min:.1f} min
-    - Plateau detected at: {plateau_min:.1f} min    
+    <div class="status-stop">
+        🛑 <b>PLATEAU DETECTED</b> — Recommended to stop fuzzing.<br><br>
+        <b>Analysis:</b><br>
+        • Hybrid stop score (last): {stop_score_last:.3f} (threshold: {STOP_SCORE_THRESHOLD:.2f})<br>
+        • Remaining potential (global): {remaining_cov:.2f}% ({potential_frac*100:.2f}% of max)<br>
+        • Decision confidence: {confidence*100:.1f}%<br>
+        • Warm-up ended at: {warmup_min:.1f} min<br>
+        • Plateau detected at: {plateau_min:.1f} min<br>
+    </div>
     """
-    st.markdown(f'<div class="status-stop">{status_msg}</div>', unsafe_allow_html=True)
 else:
     status_msg = f"""
-    🚀 CONTINUE FUZZING — Coverage still improving / plateau not confirmed.
-
-    Analysis:
-    - Hybrid stop score (last): {stop_score_last:.3f} (threshold: {STOP_SCORE_THRESHOLD:.2f})
-    - Remaining potential (global): {remaining_cov:.2f}% ({potential_frac*100:.2f}% of max)
-    - Decision confidence: {confidence*100:.1f}%
-    - Warm-up ended at: {warmup_min:.1f} min
+    <div class="status-continue">
+        🚀 <b>CONTINUE FUZZING</b> — Coverage still improving.<br><br>
+        <b>Analysis:</b><br>
+        • Hybrid stop score (last): {stop_score_last:.3f} (threshold: {STOP_SCORE_THRESHOLD:.2f})<br>
+        • Remaining potential (global): {remaining_cov:.2f}% ({potential_frac*100:.2f}% of max)<br>
+        • Decision confidence: {confidence*100:.1f}%<br>
+        • Warm-up ended at: {warmup_min:.1f} min<br>
+    </div>
     """
-    st.markdown(f'<div class="status-continue">{status_msg}</div>', unsafe_allow_html=True)
 
+st.markdown(status_msg, unsafe_allow_html=True)
 st.markdown("---")
 
 # ==========================
