@@ -500,21 +500,21 @@ if is_plateau:
 
     Analysis:
     - Hybrid stop score (last): {stop_score_last:.3f} (threshold: {STOP_SCORE_THRESHOLD:.2f})
-    - Remaining potential (global): **{remaining_cov:.2f}%** ({potential_frac*100:.2f}% of max)
-    - Decision confidence: **{confidence*100:.1f}%**
-    - Warm-up ended at: **{warmup_min:.1f} min**
-    - Plateau detected at: **{plateau_min:.1f} min**    
+    - Remaining potential (global): {remaining_cov:.2f}% ({potential_frac*100:.2f}% of max)
+    - Decision confidence: {confidence*100:.1f}%
+    - Warm-up ended at: {warmup_min:.1f} min
+    - Plateau detected at: {plateau_min:.1f} min    
     """
     st.markdown(f'<div class="status-stop">{status_msg}</div>', unsafe_allow_html=True)
 else:
     status_msg = f"""
-    🚀 **CONTINUE FUZZING** — Coverage still improving / plateau not confirmed.
+    🚀 CONTINUE FUZZING — Coverage still improving / plateau not confirmed.
 
-    **Analysis:**
-    - Hybrid stop score (last): **{stop_score_last:.3f}** (threshold: {STOP_SCORE_THRESHOLD:.2f})
-    - Remaining potential (global): **{remaining_cov:.2f}%** ({potential_frac*100:.2f}% of max)
-    - Decision confidence: **{confidence*100:.1f}%**
-    - Warm-up ended at: **{warmup_min:.1f} min**
+    Analysis:
+    - Hybrid stop score (last): {stop_score_last:.3f} (threshold: {STOP_SCORE_THRESHOLD:.2f})
+    - Remaining potential (global): {remaining_cov:.2f}% ({potential_frac*100:.2f}% of max)
+    - Decision confidence: {confidence*100:.1f}%
+    - Warm-up ended at: {warmup_min:.1f} min
     """
     st.markdown(f'<div class="status-continue">{status_msg}</div>', unsafe_allow_html=True)
 
