@@ -9,6 +9,7 @@ from scipy.optimize import curve_fit
 import xgboost as xgb
 import joblib
 from datetime import datetime, timedelta
+from dotenv import load_dotenv
 
 # ==========================
 # PAGE CONFIG
@@ -69,14 +70,37 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==========================
-# CONFIG
+# CONFIG (moved to .env)
 # ==========================
-CSV_FILE = "fuzz_live.csv"
-MODEL_FILE = "model_random.pkl"
-REFRESH_INTERVAL = 15
-FUTURE_HORIZON_HOURS = 2
+
+# Load .env located next to this file
+dotenv_path = os.path.join(os.path.dirname(__file__), ".env")
+load_dotenv(dotenv_path)
+
+def getenv_str(key, default):
+    v = os.getenv(key)
+    return v if v is not None and v != "" else default
+
+def getenv_int(key, default):
+    v = os.getenv(key)
+    try:
+        return int(v) if v is not None and v != "" else default
+    except ValueError:
+        return default
+
+def getenv_float(key, default):
+    v = os.getenv(key)
+    try:
+        return float(v) if v is not None and v != "" else default
+    except ValueError:
+        return default
+
+CSV_FILE = getenv_str("CSV_FILE", "fuzz_live.csv")
+MODEL_FILE = getenv_str("MODEL_FILE", "model_random.pkl")
+REFRESH_INTERVAL = getenv_int("REFRESH_INTERVAL", 15)
+FUTURE_HORIZON_HOURS = getenv_int("FUTURE_HORIZON_HOURS", 2)
 FUTURE_HORIZON_SECS = FUTURE_HORIZON_HOURS * 3600
-GAIN_THRESHOLD = 0.05
+GAIN_THRESHOLD = getenv_float("GAIN_THRESHOLD", 0.05)
 
 # ==========================
 # HELPER FUNCTIONS
