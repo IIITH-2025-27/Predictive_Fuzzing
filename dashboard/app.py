@@ -95,12 +95,18 @@ def getenv_float(key, default):
     except ValueError:
         return default
 
-CSV_FILE = getenv_str("CSV_FILE", "fuzz_live.csv")
-MODEL_FILE = getenv_str("MODEL_FILE", "model_random.pkl")
+CSV_FILE = getenv_str("CSV_FILE", "../sudopp/fuzz_live.csv")
+MODEL_FILE = getenv_str("MODEL_FILE", "../Models/model_random.pkl")
 REFRESH_INTERVAL = getenv_int("REFRESH_INTERVAL", 15)
 FUTURE_HORIZON_HOURS = getenv_int("FUTURE_HORIZON_HOURS", 2)
 FUTURE_HORIZON_SECS = FUTURE_HORIZON_HOURS * 3600
 GAIN_THRESHOLD = getenv_float("GAIN_THRESHOLD", 0.05)
+
+# Resolve relative paths relative to the script directory
+if not os.path.isabs(CSV_FILE):
+    CSV_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), CSV_FILE))
+if not os.path.isabs(MODEL_FILE):
+    MODEL_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), MODEL_FILE))
 
 # ==========================
 # HELPER FUNCTIONS
@@ -153,11 +159,17 @@ def sat_exp(t, A, B, C):
 
 def fit_saturation(df):
     """Fit saturation curve to predict max future line coverage."""
-    t_hours = df["tsec"].values / 3600.0
-    y = df["line_cov"].values
+    # Filter out NaN values
+    mask = ~df["line_cov"].isna()
+    if mask.sum() < 5:
+        # Not enough valid data points
+        last_valid = df["line_cov"].dropna()
+        if len(last_valid) == 0:
+            return lambda x: np.zeros_like(x), 0.0
+        return lambda x: np.full_like(x, last_valid.iloc[-1]), last_valid.iloc[-1]
     
-    if len(y) < 5:
-        return lambda x: y[-1], y[-1]
+    t_hours = df.loc[mask, "tsec"].values / 3600.0
+    y = df.loc[mask, "line_cov"].values
     
     p0 = [max(y) - min(y), 0.4, min(y)]
     try:
@@ -170,7 +182,7 @@ def fit_saturation(df):
         def fn(t2): return sat_exp(t2, A, B, C).clip(0, 100)
         return fn, min(A + C, 100.0)
     except:
-        return lambda x: y[-1], y[-1]
+        return lambda x: np.full_like(x, y[-1]), y[-1]
 
 # ==========================
 # MAIN DASHBOARD
@@ -204,14 +216,24 @@ if 'last_update' not in st.session_state:
 df = load_and_preprocess(csv_file)
 
 if df is None:
-    st.error("⚠️ Waiting for fuzz_live.csv... File not found or empty.")
+    st.error(f"⚠️ Waiting for fuzz_live.csv... File not found or empty.")
+    st.error(f"**Looking for:** `{csv_file}`")
+    st.error(f"**File exists:** {os.path.exists(csv_file)}")
     st.stop()
 
 # Load model
 try:
     model = joblib.load(model_file)
-except:
+except ModuleNotFoundError as e:
+    st.error(f"❌ Missing required package: {str(e)}")
+    st.error(f"**Solution:** Install the missing package:")
+    st.code(f"pip install {str(e).split("'")[1]}", language="bash")
+    st.stop()
+except Exception as e:
     st.error(f"❌ Could not load model from {model_file}")
+    st.error(f"**Looking for:** `{model_file}`")
+    st.error(f"**File exists:** {os.path.exists(model_file)}")
+    st.error(f"**Error details:** {str(e)}")
     st.stop()
 
 # Prepare features
@@ -227,7 +249,8 @@ features = [
 X = df[features].fillna(0.0)
 df["pred_gain"] = model.predict(X)
 
-current_cov = df["line_cov"].iloc[-1]
+# Get the last valid line_cov value
+current_cov = df["line_cov"].dropna().iloc[-1] if not df["line_cov"].dropna().empty else 0.0
 future_cov = current_cov + df["pred_gain"].iloc[-1]
 
 # Saturation analysis
@@ -282,9 +305,11 @@ with tab1:
                [{"secondary_y": False}, {"secondary_y": False}]]
     )
     
-    # Line coverage
+    # Line coverage - filter out NaN values
+    line_cov_mask = ~df["line_cov"].isna()
     fig.add_trace(
-        go.Scatter(x=df["tsec"]/60, y=df["line_cov"], name="Actual Line Cov", 
+        go.Scatter(x=df.loc[line_cov_mask, "tsec"]/60, y=df.loc[line_cov_mask, "line_cov"], 
+                   name="Actual Line Cov", 
                    line=dict(color="#667eea", width=3), mode='lines'),
         row=1, col=1
     )
@@ -294,12 +319,15 @@ with tab1:
         row=1, col=1
     )
     
-    # Branch coverage
-    fig.add_trace(
-        go.Scatter(x=df["tsec"]/60, y=df["branch_cov"], name="Branch Cov", 
-                   line=dict(color="#764ba2", width=3), mode='lines'),
-        row=1, col=2
-    )
+    # Branch coverage - filter out NaN values
+    branch_cov_mask = ~df["branch_cov"].isna()
+    if branch_cov_mask.any():
+        fig.add_trace(
+            go.Scatter(x=df.loc[branch_cov_mask, "tsec"]/60, y=df.loc[branch_cov_mask, "branch_cov"], 
+                       name="Branch Cov", 
+                       line=dict(color="#764ba2", width=3), mode='lines'),
+            row=1, col=2
+        )
     
     # Bitmap coverage
     fig.add_trace(
