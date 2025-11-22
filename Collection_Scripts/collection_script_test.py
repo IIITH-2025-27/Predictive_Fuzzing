@@ -8,7 +8,7 @@ from datetime import datetime
 # ================== CONFIGURATION ==================
 FUZZER_STATS = "/fuzzroot/out/default/fuzzer_stats"
 SRC_DIR = "/fuzzroot"
-OUTPUT_CSV = "/mnt/sudopp/afl_full_data.csv"
+OUTPUT_CSV = "/mnt/sudopp/fuzz_live.csv"
 COVERAGE_RAW = "/fuzzroot/coverage_raw"
 COVERAGE_HTML = "/fuzzroot/coverage_html"
 INTERVAL = 15  # seconds
