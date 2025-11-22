@@ -1,14 +1,14 @@
 import os
 import time
-import pandas as pd
+from datetime import datetime
 import numpy as np
+import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from scipy.optimize import curve_fit
-import xgboost as xgb
+from scipy.ndimage import uniform_filter1d
 import joblib
-from datetime import datetime, timedelta
 from dotenv import load_dotenv
 
 # ==========================
@@ -20,6 +20,22 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# Hide sidebar
+st.markdown("""
+    <style>
+        [data-testid="stSidebar"] {
+            display: none !important;
+        }
+        [data-testid="stSidebarNav"] {
+            display: none !important;
+        }
+        .block-container {
+            padding-left: 2rem;
+            padding-right: 2rem;
+        }
+    </style>
+""", unsafe_allow_html=True)
 
 # ==========================
 # CUSTOM CSS
@@ -35,45 +51,30 @@ st.markdown("""
         text-align: center;
         margin-bottom: 2rem;
     }
-    .metric-card {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        padding: 1.5rem;
-        border-radius: 15px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        color: white;
-    }
     .status-continue {
         background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
         padding: 1rem;
         border-radius: 10px;
-        text-align: center;
-        font-size: 1.2rem;
-        font-weight: bold;
+        text-align: left;
+        font-size: 1.1rem;
+        font-weight: 500;
         color: white;
     }
     .status-stop {
         background: linear-gradient(135deg, #ee0979 0%, #ff6a00 100%);
         padding: 1rem;
         border-radius: 10px;
-        text-align: center;
-        font-size: 1.2rem;
-        font-weight: bold;
+        text-align: left;
+        font-size: 1.1rem;
+        font-weight: 500;
         color: white;
-    }
-    .stMetric {
-        background-color: #f8f9fa;
-        padding: 1rem;
-        border-radius: 10px;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
     }
 </style>
 """, unsafe_allow_html=True)
 
 # ==========================
-# CONFIG (moved to .env)
+# CONFIG (from .env)
 # ==========================
-
-# Load .env located next to this file
 dotenv_path = os.path.join(os.path.dirname(__file__), ".env")
 load_dotenv(dotenv_path)
 
@@ -85,42 +86,68 @@ def getenv_int(key, default):
     v = os.getenv(key)
     try:
         return int(v) if v is not None and v != "" else default
-    except ValueError:
+    except Exception:
         return default
 
 def getenv_float(key, default):
     v = os.getenv(key)
     try:
         return float(v) if v is not None and v != "" else default
-    except ValueError:
+    except Exception:
         return default
 
-CSV_FILE = getenv_str("CSV_FILE", "../sudopp/fuzz_live.csv")
-MODEL_FILE = getenv_str("MODEL_FILE", "../Models/model_random.pkl")
+# Paths and runtime config
+CSV_FILE = getenv_str("CSV_FILE", "fuzz_live.csv")
+MODEL_FILE = getenv_str("MODEL_FILE", "model_random01.pkl")
 REFRESH_INTERVAL = getenv_int("REFRESH_INTERVAL", 15)
-FUTURE_HORIZON_HOURS = getenv_int("FUTURE_HORIZON_HOURS", 2)
-FUTURE_HORIZON_SECS = FUTURE_HORIZON_HOURS * 3600
-GAIN_THRESHOLD = getenv_float("GAIN_THRESHOLD", 0.05)
+FUTURE_HORIZON_HOURS_DEFAULT = getenv_int("FUTURE_HORIZON_HOURS", 2)
 
-# Resolve relative paths relative to the script directory
-if not os.path.isabs(CSV_FILE):
-    CSV_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), CSV_FILE))
-if not os.path.isabs(MODEL_FILE):
-    MODEL_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), MODEL_FILE))
+# Plateau detection / ML thresholds (base defaults)
+PLATEAU_WINDOW_SECS = getenv_int("PLATEAU_WINDOW_SECS", 900)        # 15 minutes
+PLATEAU_DROP_FACTOR = getenv_float("PLATEAU_DROP_FACTOR", 0.30)
+CONFIDENCE_THRESHOLD_BASE = getenv_float("CONFIDENCE_THRESHOLD", 0.35)
+
+# Hybrid "Bayesian-ish" score weights (you can later expose them via sliders if needed)
+W_ML_GAIN   = 0.4   # weight for ML future-gain evidence
+W_POTENTIAL = 0.4   # weight for remaining-potential evidence
+W_SLOPE     = 0.2   # weight for slope-flatness evidence
+
+# Score threshold to decide plateau
+STOP_SCORE_THRESHOLD_BASE = 0.8  # in [0,1]
+
+# Scaling for probabilities
+GAIN_SCALE_FRAC    = 0.5   # scale for "small" gain ~ 0.5% of max coverage
+LOCAL_POT_FRAC     = 0.05  # "small" remaining potential ~ 5% of max coverage
+SLOPE_SCALE_FRAC   = 0.3   # "flat" when slope <= 30% of early max
+
+# Feature list (must match training)
+FEATURES = [
+    "execs_per_sec",
+    "execs_ps_last_min",
+    "corpus_variable",
+    "max_depth",
+    "stability",
+    "bitmap_cvg",
+    "var_byte_count",
+    "line_cov",
+    "branch_cov",
+    "cpu_usage",
+    "corpus_count",
+    "saved_crashes",
+    "saved_hangs",
+    "total_tmout",
+    "edges_found",
+    "line_cov_delta",
+    "edges_delta",
+    "corpus_delta",
+]
 
 # ==========================
 # HELPER FUNCTIONS
 # ==========================
-@st.cache_data(ttl=REFRESH_INTERVAL)
-def load_and_preprocess(file_path):
-    """Load and preprocess the fuzzing data."""
-    if not os.path.exists(file_path):
-        return None
-    
-    df = pd.read_csv(file_path)
-    if df.empty:
-        return None
-    
+def preprocess(df: pd.DataFrame) -> pd.DataFrame:
+    """Preprocess dataframe for ML prediction (safe, robust)."""
+
     rename_map = {
         "bitmap_cvg(%)": "bitmap_cvg",
         "cpu_usage(%)": "cpu_usage",
@@ -128,30 +155,54 @@ def load_and_preprocess(file_path):
         "branch_cov(%)": "branch_cov",
     }
     df = df.rename(columns=rename_map)
-    
-    numeric_cols = [
-        "execs_per_sec", "execs_ps_last_min", "corpus_count",
-        "corpus_variable", "max_depth", "stability", "bitmap_cvg",
-        "saved_crashes", "saved_hangs", "total_tmout", "edges_found",
-        "var_byte_count", "line_cov", "branch_cov", "cpu_usage", "load_avg"
-    ]
-    
-    for col in numeric_cols:
+
+    # Clean percentage-like columns if needed
+    for col in ["stability", "bitmap_cvg", "cpu_usage"]:
         if col in df.columns:
-            df[col] = pd.to_numeric(df[col], errors="coerce")
-    
-    df["line_cov"] = df["line_cov"].astype(float)
-    df["branch_cov"] = df["branch_cov"].astype(float)
-    df["bitmap_cvg"] = df["bitmap_cvg"].astype(float)
-    
-    df["timestamp"] = pd.to_datetime(df["timestamp"])
-    tsec = (df["timestamp"] - df["timestamp"].iloc[0]).dt.total_seconds()
-    df["tsec"] = tsec
-    
-    df["line_cov_delta"] = df["line_cov"].diff().fillna(0)
-    df["edges_delta"] = df["edges_found"].diff().fillna(0)
-    df["corpus_delta"] = df["corpus_count"].diff().fillna(0)
-    
+            if df[col].dtype == object:
+                df[col] = df[col].str.replace("%", "", regex=False).astype(float)
+            else:
+                df[col] = df[col].astype(float)
+
+    # Time column handling
+    if "tsec" not in df.columns:
+        # expect 'timestamp' available
+        df["timestamp"] = pd.to_datetime(df["timestamp"])
+        df["tsec"] = (df["timestamp"] - df["timestamp"].iloc[0]).dt.total_seconds()
+    else:
+        # if tsec exists, still sort by it; don't drop timestamp (used for display)
+        if "timestamp" in df.columns:
+            df["timestamp"] = pd.to_datetime(df["timestamp"])
+
+    df = df.sort_values("tsec").reset_index(drop=True)
+
+    # Delta features
+    if "line_cov" in df.columns:
+        df["line_cov_delta"] = df["line_cov"].diff().fillna(0.0)
+    else:
+        df["line_cov"] = 0.0
+        df["line_cov_delta"] = 0.0
+
+    if "edges_found" in df.columns:
+        df["edges_delta"] = df["edges_found"].diff().fillna(0.0)
+    else:
+        df["edges_found"] = 0.0
+        df["edges_delta"] = 0.0
+
+    if "corpus_count" in df.columns:
+        df["corpus_delta"] = df["corpus_count"].diff().fillna(0.0)
+    else:
+        df["corpus_count"] = 0.0
+        df["corpus_delta"] = 0.0
+
+    # Ensure all features exist
+    for feat in FEATURES:
+        if feat not in df.columns:
+            df[feat] = 0.0
+
+    # No negative coverage
+    df["line_cov"] = df["line_cov"].clip(lower=0.0)
+
     return df
 
 def sat_exp(t, A, B, C):
@@ -159,30 +210,171 @@ def sat_exp(t, A, B, C):
 
 def fit_saturation(df):
     """Fit saturation curve to predict max future line coverage."""
-    # Filter out NaN values
-    mask = ~df["line_cov"].isna()
-    if mask.sum() < 5:
-        # Not enough valid data points
-        last_valid = df["line_cov"].dropna()
-        if len(last_valid) == 0:
-            return lambda x: np.zeros_like(x), 0.0
-        return lambda x: np.full_like(x, last_valid.iloc[-1]), last_valid.iloc[-1]
-    
-    t_hours = df.loc[mask, "tsec"].values / 3600.0
-    y = df.loc[mask, "line_cov"].values
-    
-    p0 = [max(y) - min(y), 0.4, min(y)]
+    t_hours = df["tsec"].values / 3600.0
+    y = df["line_cov"].values.astype(float)
+
+    if len(y) < 5 or len(np.unique(y)) < 3:
+        # Not enough variation for a robust fit
+        return (lambda x: np.full_like(np.asarray(x), y[-1], dtype=float)), float(y[-1])
+
+    y_min, y_max = float(np.min(y)), float(np.max(y))
+    p0 = [y_max - y_min, 0.4, y_min]
+
     try:
         popt, _ = curve_fit(
-            sat_exp, t_hours, y, p0=p0,
+            sat_exp,
+            t_hours,
+            y,
+            p0=p0,
             bounds=([0, 1e-6, 0], [200, 5, 100]),
-            maxfev=10000
+            maxfev=10000,
         )
         A, B, C = map(float, popt)
-        def fn(t2): return sat_exp(t2, A, B, C).clip(0, 100)
-        return fn, min(A + C, 100.0)
-    except:
-        return lambda x: np.full_like(x, y[-1]), y[-1]
+        max_cov = min(A + C, 100.0)
+
+        def fn(t2):
+            return sat_exp(np.asarray(t2), A, B, C).clip(0, 100)
+
+        return fn, max_cov
+    except Exception:
+        return (lambda x: np.full_like(np.asarray(x), y[-1], dtype=float)), float(y[-1])
+
+def smoothing_window(df, target_secs=PLATEAU_WINDOW_SECS, min_samples=20):
+    """Calculate appropriate smoothing window size based on sampling rate."""
+    t = df["tsec"].values.astype(float)
+    if len(t) < 3:
+        return min_samples
+
+    dt = np.diff(t)
+    dt_pos = dt[dt > 0]
+    if len(dt_pos) == 0:
+        return min_samples
+
+    med = np.median(dt_pos)
+    approx = int(target_secs / med) if med > 0 else min_samples
+    return max(approx, min_samples)
+
+def detect_warmup_and_plateau(df):
+    """
+    Hybrid ML + curve saturation + slope slowdown evidence-fusion for plateau detection.
+    Returns a dict with warmup info, plateau info, stop decision and diagnostic signals.
+    """
+
+    # If tiny data — too early to say anything
+    if len(df) < 10:
+        last_cov = float(df["line_cov"].iloc[-1])
+        return {
+            'warmup_idx': 0,
+            'warmup_min': 0.0,
+            'plateau_idx': None,
+            'plateau_min': None,
+            'max_cov': last_cov,
+            'remaining_cov': 999.0,
+            'potential_frac': 1.0,
+            'stop_score_last': 0.0,
+            'confidence': 0.0,
+            'stop_decision': False,
+            'curve_fn': lambda x: np.full_like(np.asarray(x), last_cov, dtype=float),
+            'P_small_gain': np.zeros(len(df)),
+            'P_low_potential': np.zeros(len(df)),
+            'P_flat_slope': np.zeros(len(df)),
+            'stop_score': np.zeros(len(df)),
+            'rates_s': np.zeros(len(df)),
+        }
+
+    t = df["tsec"].values.astype(float)
+    cov = df["line_cov"].values.astype(float)
+
+    window = smoothing_window(df, PLATEAU_WINDOW_SECS)
+
+    # Slope computation
+    dt_min = np.diff(t, prepend=t[0]) / 60.0
+    dt_min[dt_min == 0] = 1e-6
+    dcov = np.diff(cov, prepend=cov[0])
+    rates = np.where(dt_min > 0, dcov / dt_min, 0.0)
+    rates_s = uniform_filter1d(rates, size=window)
+
+    # Warm-up detection by slope collapse
+    initial_len = min(window * 3, len(rates_s))
+    initial_max = float(np.max(rates_s[:initial_len])) if initial_len > 0 else 0.0
+    idx = np.where(rates_s < initial_max * PLATEAU_DROP_FACTOR)[0]
+    warmup_idx = idx[0] if len(idx) else window
+    warmup_idx = min(warmup_idx, len(df) - 1)
+    warmup_min = t[warmup_idx] / 60.0
+
+    # Mask for times after warm-up
+    mask_after = np.zeros(len(df), dtype=bool)
+    mask_after[warmup_idx:] = True
+
+    # Fit saturation curve
+    curve_fn, max_cov = fit_saturation(df)
+    current_cov = float(cov[-1])
+    remaining_cov = max(max_cov - current_cov, 0.0)
+    potential_frac_global = remaining_cov / max(max_cov, 1e-6)
+
+    # 1) ML-based horizon gain evidence
+    pred_gain = df["pred_gain"].values.astype(float)
+    gain_scale = max(GAIN_SCALE_FRAC * max_cov, 1e-6)
+    P_small_gain = 1.0 - np.clip(pred_gain / gain_scale, 0.0, 1.0)
+
+    # 2) Curve-fit local remaining potential evidence
+    remaining_local = np.maximum(curve_fn(t / 3600.0) - cov, 0.0)
+    pot_scale = max(LOCAL_POT_FRAC * max_cov, 1e-6)
+    P_low_potential = 1.0 - np.clip(remaining_local / pot_scale, 0.0, 1.0)
+
+    # 3) Slope flatness evidence
+    slope_scale = max(SLOPE_SCALE_FRAC * initial_max, 1e-6)
+    P_flat_slope = 1.0 - np.clip(np.abs(rates_s) / slope_scale, 0.0, 1.0)
+
+    # Final unified score [0,1]
+    stop_score = (
+        W_ML_GAIN * P_small_gain +
+        W_POTENTIAL * P_low_potential +
+        W_SLOPE * P_flat_slope
+    )
+
+    # Candidate plateau indices (after warm-up)
+    cand = np.where((stop_score >= STOP_SCORE_THRESHOLD) & mask_after)[0]
+    plateau_idx = int(cand[0]) if len(cand) else None
+    plateau_min = t[plateau_idx] / 60.0 if plateau_idx is not None else None
+
+    # Confidence = stop score at the latest point
+    confidence = float(np.clip(stop_score[-1], 0.0, 1.0))
+
+    # Warm-up immunity + final decision
+    last_min = t[-1] / 60.0
+    if last_min < warmup_min:
+        stop_decision = False
+    else:
+        stop_decision = plateau_idx is not None and confidence >= CONFIDENCE_THRESHOLD
+
+    return {
+        'warmup_idx': warmup_idx,
+        'warmup_min': warmup_min,
+        'plateau_idx': plateau_idx,
+        'plateau_min': plateau_min,
+        'max_cov': max_cov,
+        'remaining_cov': remaining_cov,
+        'potential_frac': potential_frac_global,
+        'stop_score_last': float(stop_score[-1]),
+        'confidence': confidence,
+        'stop_decision': stop_decision,
+        'curve_fn': curve_fn,
+        'P_small_gain': P_small_gain,
+        'P_low_potential': P_low_potential,
+        'P_flat_slope': P_flat_slope,
+        'stop_score': stop_score,
+        'rates_s': rates_s,
+    }
+
+@st.cache_resource
+def load_model(model_path):
+    """Load and cache the ML model."""
+    try:
+        return joblib.load(model_path)
+    except Exception as e:
+        st.error(f"❌ Failed to load model: {e}")
+        return None
 
 # ==========================
 # MAIN DASHBOARD
@@ -191,76 +383,90 @@ st.markdown('<h1 class="main-header">🔍 AFL++ Real-Time Fuzzing Dashboard</h1>
 
 # Sidebar
 with st.sidebar:
-    st.image("https://via.placeholder.com/300x100/667eea/ffffff?text=AFL%2B%2B", use_container_width=True)
     st.markdown("### ⚙️ Configuration")
-    
+
     csv_file = st.text_input("CSV File", CSV_FILE)
     model_file = st.text_input("Model File", MODEL_FILE)
     refresh_rate = st.slider("Refresh Rate (seconds)", 5, 60, REFRESH_INTERVAL)
-    horizon_hours = st.slider("Future Horizon (hours)", 1, 6, FUTURE_HORIZON_HOURS)
-    gain_threshold = st.slider("Plateau Threshold (%)", 0.01, 0.5, GAIN_THRESHOLD, 0.01)
-    
+    horizon_hours = st.slider("Future Horizon (hours)", 1, 6, FUTURE_HORIZON_HOURS_DEFAULT)
+
+    st.markdown("#### Plateau Detection Parameters")
+    stop_score_slider = st.slider("Stop Score Threshold", 0.4, 0.95, STOP_SCORE_THRESHOLD_BASE, 0.01)
+    confidence_slider = st.slider("Confidence Threshold", 0.2, 0.9, CONFIDENCE_THRESHOLD_BASE, 0.05)
+
     st.markdown("---")
     st.markdown("### 📊 About")
-    st.info("Real-time monitoring dashboard for AFL++ fuzzing campaigns. Predicts future coverage and detects plateaus.")
-    
+    st.info("Real-time monitoring dashboard for AFL++ fuzzing campaigns with hybrid ML-based plateau detection.")
+
     if st.button("🔄 Force Refresh", use_container_width=True):
-        st.cache_data.clear()
         st.rerun()
 
-# Auto-refresh
-if 'last_update' not in st.session_state:
-    st.session_state.last_update = time.time()
+# Apply slider overrides to globals
+STOP_SCORE_THRESHOLD = stop_score_slider
+CONFIDENCE_THRESHOLD = confidence_slider
+FUTURE_HORIZON_SECS = horizon_hours * 3600
 
-# Load data
-df = load_and_preprocess(csv_file)
+# Check files
+if not os.path.exists(csv_file):
+    st.error(f"⚠️ CSV file not found: {csv_file}")
+    st.stop()
 
-if df is None:
-    st.error(f"⚠️ Waiting for fuzz_live.csv... File not found or empty.")
-    st.error(f"**Looking for:** `{csv_file}`")
-    st.error(f"**File exists:** {os.path.exists(csv_file)}")
+if not os.path.exists(model_file):
+    st.error(f"⚠️ Model file not found: {model_file}")
     st.stop()
 
 # Load model
+model = load_model(model_file)
+if model is None:
+    st.stop()
+
+# Load and preprocess data
 try:
-    model = joblib.load(model_file)
-except ModuleNotFoundError as e:
-    st.error(f"❌ Missing required package: {str(e)}")
-    st.error(f"**Solution:** Install the missing package:")
-    st.code(f"pip install {str(e).split("'")[1]}", language="bash")
-    st.stop()
+    df_raw = pd.read_csv(csv_file)
+    if df_raw.empty:
+        st.warning("⚠️ CSV file is empty")
+        time.sleep(refresh_rate)
+        st.rerun()
+
+    df = preprocess(df_raw)
+
 except Exception as e:
-    st.error(f"❌ Could not load model from {model_file}")
-    st.error(f"**Looking for:** `{model_file}`")
-    st.error(f"**File exists:** {os.path.exists(model_file)}")
-    st.error(f"**Error details:** {str(e)}")
+    st.error(f"❌ Error reading or preprocessing CSV: {e}")
+    time.sleep(refresh_rate)
+    st.rerun()
+
+# Prediction
+try:
+    X = df[FEATURES].fillna(0.0)
+    df["pred_gain"] = model.predict(X)
+
+    current_cov = float(df["line_cov"].iloc[-1])
+    pred_gain_last = float(df["pred_gain"].iloc[-1])
+    future_cov = current_cov + pred_gain_last
+
+    detection = detect_warmup_and_plateau(df)
+
+    warmup_min = detection['warmup_min']
+    plateau_min = detection['plateau_min']
+    max_cov = detection['max_cov']
+    remaining_cov = detection['remaining_cov']
+    potential_frac = detection['potential_frac']
+    stop_score_last = detection['stop_score_last']
+    confidence = detection['confidence']
+    is_plateau = detection['stop_decision']
+    curve_fn = detection['curve_fn']
+
+    # Future curve for visualization
+    future_times = np.linspace(df["tsec"].iloc[0], df["tsec"].iloc[-1] + FUTURE_HORIZON_SECS, 200) / 3600.0
+    curve_pred = curve_fn(future_times)
+
+except Exception as e:
+    st.error(f"❌ Error during prediction or detection: {e}")
+    st.write("Debug info:")
+    st.write(f"Available columns: {df.columns.tolist()}")
+    st.write(f"Expected features: {FEATURES}")
+    st.write(f"DataFrame shape: {df.shape}")
     st.stop()
-
-# Prepare features
-features = [
-    "execs_per_sec", "execs_ps_last_min", "corpus_variable",
-    "max_depth", "stability", "bitmap_cvg",
-    "var_byte_count", "line_cov", "branch_cov",
-    "cpu_usage", "corpus_count", "saved_crashes",
-    "saved_hangs", "total_tmout", "edges_found",
-    "line_cov_delta", "edges_delta", "corpus_delta"
-]
-
-X = df[features].fillna(0.0)
-df["pred_gain"] = model.predict(X)
-
-# Get the last valid line_cov value
-current_cov = df["line_cov"].dropna().iloc[-1] if not df["line_cov"].dropna().empty else 0.0
-future_cov = current_cov + df["pred_gain"].iloc[-1]
-
-# Saturation analysis
-curve_fn, max_cov = fit_saturation(df)
-future_times = np.linspace(df["tsec"].iloc[0], df["tsec"].iloc[-1] + horizon_hours * 3600, 200) / 3600.0
-curve_pred = curve_fn(future_times)
-
-# Decision
-pred_gain = df["pred_gain"].iloc[-1]
-is_plateau = pred_gain < gain_threshold
 
 # ==========================
 # TOP METRICS
@@ -268,26 +474,49 @@ is_plateau = pred_gain < gain_threshold
 col1, col2, col3, col4, col5 = st.columns(5)
 
 with col1:
-    st.metric("📈 Current Coverage", f"{current_cov:.2f}%", f"+{df['line_cov_delta'].iloc[-1]:.3f}%")
+    delta_text = f"{df['line_cov_delta'].iloc[-1]:+.3f}%"
+    st.metric("📈 Current Coverage", f"{current_cov:.2f}%", delta_text)
 
 with col2:
-    st.metric("🎯 Predicted Future", f"{future_cov:.2f}%", f"+{pred_gain:.3f}%")
+    st.metric("🎯 Predicted Future", f"{future_cov:.2f}%", f"{pred_gain_last:+.4f}%")
 
 with col3:
-    st.metric("🏁 Max Estimated", f"{max_cov:.2f}%", f"{max_cov - current_cov:.2f}% to go")
+    st.metric("🏁 Max Estimated", f"{max_cov:.2f}%", f"{remaining_cov:.2f}% to go")
 
 with col4:
-    st.metric("🔢 Total Edges", f"{df['edges_found'].iloc[-1]:,.0f}", f"+{df['edges_delta'].iloc[-1]:.0f}")
+    st.metric("🔢 Total Edges", f"{df['edges_found'].iloc[-1]:,.0f}", f"{df['edges_delta'].iloc[-1]:+.0f}")
 
 with col5:
-    st.metric("📦 Corpus Count", f"{df['corpus_count'].iloc[-1]:,.0f}", f"+{df['corpus_delta'].iloc[-1]:.0f}")
+    st.metric("📦 Corpus Count", f"{df['corpus_count'].iloc[-1]:,.0f}", f"{df['corpus_delta'].iloc[-1]:+.0f}")
 
-# Decision Banner
+# ==========================
+# DECISION BANNER
+# ==========================
 st.markdown("---")
+
 if is_plateau:
-    st.markdown('<div class="status-stop">🛑 PLATEAU DETECTED — Consider stopping the campaign</div>', unsafe_allow_html=True)
+    status_msg = f"""
+    🛑 PLATEAU DETECTED — Recommended to stop fuzzing.
+
+    Analysis:
+    - Hybrid stop score (last): {stop_score_last:.3f} (threshold: {STOP_SCORE_THRESHOLD:.2f})
+    - Remaining potential (global): **{remaining_cov:.2f}%** ({potential_frac*100:.2f}% of max)
+    - Decision confidence: **{confidence*100:.1f}%**
+    - Warm-up ended at: **{warmup_min:.1f} min**
+    - Plateau detected at: **{plateau_min:.1f} min**    
+    """
+    st.markdown(f'<div class="status-stop">{status_msg}</div>', unsafe_allow_html=True)
 else:
-    st.markdown('<div class="status-continue">🚀 CONTINUE FUZZING — Coverage still improving</div>', unsafe_allow_html=True)
+    status_msg = f"""
+    🚀 **CONTINUE FUZZING** — Coverage still improving / plateau not confirmed.
+
+    **Analysis:**
+    - Hybrid stop score (last): **{stop_score_last:.3f}** (threshold: {STOP_SCORE_THRESHOLD:.2f})
+    - Remaining potential (global): **{remaining_cov:.2f}%** ({potential_frac*100:.2f}% of max)
+    - Decision confidence: **{confidence*100:.1f}%**
+    - Warm-up ended at: **{warmup_min:.1f} min**
+    """
+    st.markdown(f'<div class="status-continue">{status_msg}</div>', unsafe_allow_html=True)
 
 st.markdown("---")
 
@@ -297,76 +526,84 @@ st.markdown("---")
 tab1, tab2, tab3, tab4 = st.tabs(["📊 Coverage Trends", "⚡ Performance Metrics", "🐛 Findings", "📉 Detailed Stats"])
 
 with tab1:
-    # Coverage over time with prediction
     fig = make_subplots(
         rows=2, cols=2,
-        subplot_titles=("Line Coverage with Prediction", "Branch Coverage", "Bitmap Coverage", "Coverage Delta Trends"),
+        subplot_titles=(
+            "Line Coverage with Prediction & Plateau Detection",
+            "Branch Coverage",
+            "Bitmap Coverage",
+            "Coverage Delta Trends"
+        ),
         specs=[[{"secondary_y": False}, {"secondary_y": False}],
                [{"secondary_y": False}, {"secondary_y": False}]]
     )
-    
-    # Line coverage - filter out NaN values
-    line_cov_mask = ~df["line_cov"].isna()
+
+    # Line coverage + predicted curve
     fig.add_trace(
-        go.Scatter(x=df.loc[line_cov_mask, "tsec"]/60, y=df.loc[line_cov_mask, "line_cov"], 
-                   name="Actual Line Cov", 
-                   line=dict(color="#667eea", width=3), mode='lines'),
+        go.Scatter(x=df["tsec"]/60.0, y=df["line_cov"], name="Actual Line Cov",
+                   line=dict(color="#667eea", width=3)),
         row=1, col=1
     )
     fig.add_trace(
-        go.Scatter(x=future_times*60, y=curve_pred, name="Predicted", 
-                   line=dict(color="#38ef7d", width=2, dash='dash'), mode='lines'),
+        go.Scatter(x=future_times*60.0, y=curve_pred, name="Fitted Curve",
+                   line=dict(color="#38ef7d", width=2, dash='dash')),
         row=1, col=1
     )
-    
-    # Branch coverage - filter out NaN values
-    branch_cov_mask = ~df["branch_cov"].isna()
-    if branch_cov_mask.any():
-        fig.add_trace(
-            go.Scatter(x=df.loc[branch_cov_mask, "tsec"]/60, y=df.loc[branch_cov_mask, "branch_cov"], 
-                       name="Branch Cov", 
-                       line=dict(color="#764ba2", width=3), mode='lines'),
-            row=1, col=2
+
+    # Warm-up marker
+    fig.add_vline(
+        x=warmup_min,
+        line_dash="dash",
+        line_color="orange",
+        annotation_text="Warm-up End",
+        row=1, col=1
+    )
+
+    # Plateau marker
+    if plateau_min is not None:
+        fig.add_vline(
+            x=plateau_min,
+            line_dash="dash",
+            line_color="red",
+            annotation_text="Plateau",
+            row=1, col=1
         )
-    
+
+    # Branch coverage
+    fig.add_trace(
+        go.Scatter(x=df["tsec"]/60.0, y=df["branch_cov"], name="Branch Cov",
+                   line=dict(color="#764ba2", width=3)),
+        row=1, col=2
+    )
+
     # Bitmap coverage
     fig.add_trace(
-        go.Scatter(x=df["tsec"]/60, y=df["bitmap_cvg"], name="Bitmap Cov", 
-                   line=dict(color="#ee0979", width=3), mode='lines'),
+        go.Scatter(x=df["tsec"]/60.0, y=df["bitmap_cvg"], name="Bitmap Cov",
+                   line=dict(color="#ee0979", width=3)),
         row=2, col=1
     )
-    
+
     # Delta trends
     fig.add_trace(
-        go.Scatter(x=df["tsec"]/60, y=df["line_cov_delta"], name="Line Δ", 
-                   line=dict(color="#11998e", width=2), mode='lines+markers'),
+        go.Scatter(x=df["tsec"]/60.0, y=df["line_cov_delta"], name="Line Δ",
+                   line=dict(color="#11998e", width=2)),
         row=2, col=2
     )
-    fig.add_trace(
-        go.Scatter(x=df["tsec"]/60, y=df["edges_delta"], name="Edges Δ", 
-                   line=dict(color="#ff6a00", width=2), mode='lines+markers'),
-        row=2, col=2
-    )
-    
+
     fig.update_xaxes(title_text="Time (minutes)")
-    fig.update_yaxes(title_text="Coverage (%)", row=1, col=1)
-    fig.update_yaxes(title_text="Coverage (%)", row=1, col=2)
-    fig.update_yaxes(title_text="Coverage (%)", row=2, col=1)
-    fig.update_yaxes(title_text="Delta", row=2, col=2)
-    
     fig.update_layout(height=700, showlegend=True, hovermode='x unified')
     st.plotly_chart(fig, use_container_width=True)
 
 with tab2:
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        # Execution speed
+    col_a, col_b = st.columns(2)
+
+    with col_a:
         fig_exec = go.Figure()
         fig_exec.add_trace(go.Scatter(
-            x=df["tsec"]/60, y=df["execs_per_sec"], 
-            name="Execs/sec", line=dict(color="#667eea", width=3),
-            fill='tozeroy', fillcolor='rgba(102, 126, 234, 0.2)'
+            x=df["tsec"]/60.0,
+            y=df["execs_per_sec"],
+            line=dict(color="#667eea", width=3),
+            fill='tozeroy'
         ))
         fig_exec.update_layout(
             title="Execution Speed",
@@ -375,13 +612,14 @@ with tab2:
             height=400
         )
         st.plotly_chart(fig_exec, use_container_width=True)
-        
-        # CPU Usage
+
+    with col_b:
         fig_cpu = go.Figure()
         fig_cpu.add_trace(go.Scatter(
-            x=df["tsec"]/60, y=df["cpu_usage"], 
-            name="CPU %", line=dict(color="#ee0979", width=3),
-            fill='tozeroy', fillcolor='rgba(238, 9, 121, 0.2)'
+            x=df["tsec"]/60.0,
+            y=df["cpu_usage"],
+            line=dict(color="#ee0979", width=3),
+            fill='tozeroy'
         ))
         fig_cpu.update_layout(
             title="CPU Usage",
@@ -390,103 +628,81 @@ with tab2:
             height=400
         )
         st.plotly_chart(fig_cpu, use_container_width=True)
-    
-    with col2:
-        # Stability
-        fig_stab = go.Figure()
-        fig_stab.add_trace(go.Scatter(
-            x=df["tsec"]/60, y=df["stability"], 
-            name="Stability", line=dict(color="#38ef7d", width=3),
-            fill='tozeroy', fillcolor='rgba(56, 239, 125, 0.2)'
-        ))
-        fig_stab.update_layout(
-            title="Stability",
-            xaxis_title="Time (minutes)",
-            yaxis_title="Stability %",
-            height=400
-        )
-        st.plotly_chart(fig_stab, use_container_width=True)
-        
-        # Max Depth
-        fig_depth = go.Figure()
-        fig_depth.add_trace(go.Scatter(
-            x=df["tsec"]/60, y=df["max_depth"], 
-            name="Max Depth", line=dict(color="#764ba2", width=3),
-            mode='lines+markers'
-        ))
-        fig_depth.update_layout(
-            title="Maximum Depth",
-            xaxis_title="Time (minutes)",
-            yaxis_title="Max Depth",
-            height=400
-        )
-        st.plotly_chart(fig_depth, use_container_width=True)
 
 with tab3:
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
+    col_c, col_d, col_e = st.columns(3)
+
+    with col_c:
         st.metric("💥 Saved Crashes", f"{df['saved_crashes'].iloc[-1]:,.0f}")
-        fig_crash = go.Figure()
-        fig_crash.add_trace(go.Scatter(
-            x=df["tsec"]/60, y=df["saved_crashes"],
-            line=dict(color="#ee0979", width=3),
-            fill='tozeroy'
-        ))
-        fig_crash.update_layout(height=300, showlegend=False, margin=dict(t=20))
-        st.plotly_chart(fig_crash, use_container_width=True)
-    
-    with col2:
+
+    with col_d:
         st.metric("⏱️ Total Hangs", f"{df['saved_hangs'].iloc[-1]:,.0f}")
-        fig_hangs = go.Figure()
-        fig_hangs.add_trace(go.Scatter(
-            x=df["tsec"]/60, y=df["saved_hangs"],
-            line=dict(color="#ff6a00", width=3),
-            fill='tozeroy'
-        ))
-        fig_hangs.update_layout(height=300, showlegend=False, margin=dict(t=20))
-        st.plotly_chart(fig_hangs, use_container_width=True)
-    
-    with col3:
+
+    with col_e:
         st.metric("⏰ Total Timeouts", f"{df['total_tmout'].iloc[-1]:,.0f}")
-        fig_tmout = go.Figure()
-        fig_tmout.add_trace(go.Scatter(
-            x=df["tsec"]/60, y=df["total_tmout"],
-            line=dict(color="#667eea", width=3),
-            fill='tozeroy'
-        ))
-        fig_tmout.update_layout(height=300, showlegend=False, margin=dict(t=20))
-        st.plotly_chart(fig_tmout, use_container_width=True)
 
 with tab4:
-    st.markdown("### 📋 Raw Data Statistics")
-    
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        st.markdown("#### Latest Values")
-        latest_data = {
-            "Metric": ["Execs/sec", "Corpus Count", "Variable Bytes", "Load Average"],
-            "Value": [
-                f"{df['execs_per_sec'].iloc[-1]:,.0f}",
-                f"{df['corpus_count'].iloc[-1]:,.0f}",
-                f"{df['var_byte_count'].iloc[-1]:,.0f}",
-                f"{df['load_avg'].iloc[-1]:.2f}"
-            ]
-        }
-        st.dataframe(pd.DataFrame(latest_data), use_container_width=True, hide_index=True)
-    
-    with col2:
-        st.markdown("#### Summary Statistics")
-        runtime_hours = df["tsec"].iloc[-1] / 3600
+    st.markdown("### 📋 Advanced Analysis")
+
+    col_f, col_g = st.columns(2)
+
+    with col_f:
+        st.markdown("#### Plateau Detection Details")
+        st.write(f"**Warm-up Phase End:** {warmup_min:.1f} minutes")
+        if plateau_min is not None:
+            st.write(f"**Plateau Detected At:** {plateau_min:.1f} minutes")
+        else:
+            st.write("**Plateau Detected:** Not yet")
+        st.write(f"**Decision Confidence:** {confidence*100:.1f}%")
+        st.write(f"**Hybrid Stop Score (last):** {stop_score_last:.3f}")
+        st.write(f"**Stop Score Threshold:** {STOP_SCORE_THRESHOLD:.2f}")
+        st.write(f"**Remaining Coverage (global):** {remaining_cov:.2f}%")
+        st.write(f"**Potential Fraction (global):** {potential_frac*100:.2f}%")
+
+    with col_g:
+        st.markdown("#### Runtime Statistics")
+        runtime_hours = df["tsec"].iloc[-1] / 3600.0
         avg_gain = df["line_cov_delta"].mean()
+        last_updated = df["timestamp"].iloc[-1] if "timestamp" in df.columns else datetime.now()
         st.write(f"**Total Runtime:** {runtime_hours:.2f} hours")
         st.write(f"**Avg Coverage Gain:** {avg_gain:.4f}% per interval")
         st.write(f"**Total Data Points:** {len(df)}")
-        st.write(f"**Last Updated:** {df['timestamp'].iloc[-1]}")
+        st.write(f"**Last Updated:** {last_updated}")
+        st.write(f"**Current Coverage:** {current_cov:.2f}%")
+        st.write(f"**Max Estimated Coverage:** {max_cov:.2f}%")
 
-# ==========================
-# AUTO-REFRESH
-# ==========================
+    st.markdown("---")
+    st.markdown("#### 🧠 Decision Logic Explanation")
+
+    P_small = detection['P_small_gain']
+    P_lowp = detection['P_low_potential']
+    P_flat = detection['P_flat_slope']
+    last_idx = len(df) - 1
+
+    st.info(f"""
+    **Hybrid Line-Dominant Plateau Detection (2h Horizon):**
+
+    1. **ML Evidence (P_small_gain)** — probability that 2h gain is small  
+       - Last: **{P_small[last_idx]:.3f}**
+
+    2. **Curve Evidence (P_low_potential)** — probability that remaining potential is small  
+       - Last: **{P_lowp[last_idx]:.3f}**
+
+    3. **Slope Evidence (P_flat_slope)** — probability that slope is flat  
+       - Last: **{P_flat[last_idx]:.3f}**
+
+    4. **Hybrid Stop Score:**  
+       - `StopScore = {W_ML_GAIN:.2f}·P_small_gain + {W_POTENTIAL:.2f}·P_low_potential + {W_SLOPE:.2f}·P_flat_slope`  
+       - Last: **{stop_score_last:.3f}** (threshold: **{STOP_SCORE_THRESHOLD:.2f}**)
+
+    5. **Final Decision Rule:**  
+       - After warm-up ends (**{warmup_min:.1f} min**),  
+       - If `StopScore ≥ threshold` **and** confidence ≥ {CONFIDENCE_THRESHOLD*100:.1f}% → **STOP**  
+       - Otherwise → **CONTINUE**
+
+    **Final Decision:** {'🛑 STOP FUZZING' if is_plateau else '🚀 CONTINUE FUZZING'}
+    """)
+
+# Auto-refresh
 time.sleep(refresh_rate)
 st.rerun()
