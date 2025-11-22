@@ -133,3 +133,15 @@ python3 mnt/sudopp/collection_script_raw.py
 ## Step 4
 Run the Dashboard
 - Follow the Readme.md instructions
+___________________________________________________________________
+
+### Help Box
+
+## issue 1: 
+[!] LLVM coverage collection failed: [Errno 8] Exec format error: '/usr/bin/llvm-profdata-14'
+
+fix: 
+apt-get remove --purge llvm-14 llvm-14-tools
+apt-get install llvm-14 llvm-14-tools
+
+python3 collection_script_raw.py
