@@ -4,7 +4,7 @@
 
 ```bash
 # Create virtual environment in main folder
-python -m venv venv
+python3 -m venv venv
 
 # Activate on Linux/Mac
 source venv/bin/activate
@@ -24,5 +24,12 @@ pip install -r requirements.txt
 Run the Streamlit app:
 
 ```bash
-streamlit run visualize/app.py
+streamlit run dashboard/app.py
+```
+
+
+## Deactive the virtual envoirment
+
+```bash
+deactivate
 ```

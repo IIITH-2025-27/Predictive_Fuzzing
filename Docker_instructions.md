@@ -98,3 +98,38 @@ Run the below command to collect raw data from AFL++
 ```
 python3 collection_script_raw.py
 ```
+_______________________________________________________________
+
+### After installation , run the AFL++ (STEPS)
+
+## step-0 compile AFL++ (only once needed) - skip if already compiled
+Compile the files and make binary
+```
+cd /mnt/sudopp && afl-clang-fast++ -g -O0 -std=c++17 -fprofile-instr-generate -fcoverage-mapping -D__AFL_HAVE_MANUAL_CONTROL shell.cpp commands.cpp -o /fuzzroot/shell_afl -lreadline -lhistory -lstdc++fs
+```
+
+
+## step-1 
+open 1 terminal and enter into docker
+```
+docker exec -it fuzzdev bash
+```
+## Step 2
+Run AFL++ from root
+```
+rm -rf /fuzzroot/out/* && AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 LLVM_PROFILE_FILE="/fuzzroot/coverage_raw/%p-%m.profraw" afl-fuzz -i /fuzzroot/in -o /fuzzroot/out -t 2000+ -m none -- /fuzzroot/shell_afl @@
+```
+
+## Step 3 
+Now open another terminal and run this
+```
+docker exec -it fuzzdev bash
+```
+now run the csv collector
+```
+python3 mnt/sudopp/collection_script_raw.py
+```
+
+## Step 4
+Run the Dashboard
+- Follow the Readme.md instructions
