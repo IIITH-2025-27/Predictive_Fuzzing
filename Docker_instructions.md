@@ -66,19 +66,25 @@ Make sure to have fuzzed files in your sudopp folder on your system
 These files are available in main branch on github in Fuzzed_Files folder.
 
 ### Step 11
-Run the AFL++
+Compile the files and make binary
 ```
 cd /mnt/sudopp && afl-clang-fast++ -g -O0 -std=c++17 -fprofile-instr-generate -fcoverage-mapping -D__AFL_HAVE_MANUAL_CONTROL shell.cpp commands.cpp -o /fuzzroot/shell_afl -lreadline -lhistory -lstdc++fs
 ```
 
 ### Step 12
+Run AFL++
+```
+AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 LLVM_PROFILE_FILE="/fuzzroot/coverage_raw/%p-%m.profraw" afl-fuzz -i /fuzzroot/in -o /fuzzroot/out -t 2000+ -m none -- /fuzzroot/shell_afl @@
+```
+
+### Step 13
 Now open another terminal and run this
 ```
 docker exec -it fuzzdev bash
 ```
 This will open an image of docker in another terminal.
 
-### Step 13
+### Step 14
 make sure to have **collection_script_raw.py** file in sudopp folder and run following commands. You can download above file from **Collection_Scripts** folder on github.
 ```
 pip3 install pandas
@@ -87,7 +93,7 @@ pip3 install pandas
 pip3 install psutil
 ```
 
-### Step 14
+### Step 15
 Run the below command to collect raw data from AFL++
 ```
 python3 collection_script_raw.py
