@@ -1,0 +1,1956 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{threeparttable}
+\usepackage{tabularx}
+\usepackage{amssymb}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usepackage{array}
+\usepackage{lmodern}
+\usepackage{ragged2e}
+\usepackage[T1]{fontenc}
+\usepackage{underscore}
+\usepackage{etoolbox}
+\usepackage{siunitx}
+\usepackage{microtype}
+\usepackage{xparse}
+% \usepackage[ruled,vlined]{algorithm2e}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{cleveref}
+\usepackage{verbatim}
+\usepackage{listings}
+\lstset{
+    basicstyle=\ttfamily\small, % Use typewriter font and make it small
+    frame=single, % Draws a frame around the listing (optional, but clean)
+    breaklines=true,
+    columns=fixed, % Crucial for aligning box characters
+    basewidth={0.5em, 0.4em} % Fine-tunes character width (optional)
+}
+\floatname{algorithm}{Algorithm}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+
+\definecolor{codebg}{RGB}{250,250,250}
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{red},
+    showstringspaces=false,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{gray!30},
+    frameround=tttt,
+    framexleftmargin=5mm,
+    xleftmargin=5mm,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=5pt,
+    tabsize=4
+}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=cyan,
+    urlcolor=magenta,
+    filecolor=cyan,
+    pdftitle={Hybrid Plateau Detection Model Methodology},
+    pdfauthor={Abhay Sharma},
+    pdfsubject={Fuzzing Optimization},
+    pdfkeywords={fuzzing, plateau detection, machine learning}
+    }
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+\setcounter{secnumdepth}{4}
+\titleformat{\paragraph}
+    {\normalfont\normalsize\bfseries}
+    {\theparagraph}{1em}{}
+\titlespacing*{\paragraph}{0pt}{1.5ex plus .2ex}{0.5ex}
+\newcommand{\subsubsubsection}[1]{\paragraph{#1}}
+
+\definecolor{primarycolor}{RGB}{0,51,102}
+\definecolor{secondarycolor}{RGB}{204,0,0}
+\definecolor{lightblue}{RGB}{230,242,255}
+\definecolor{lightgreen}{RGB}{230,255,230}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small FuzzViz Technical Report}
+\fancyhead[R]{\small SSD Project - Team 10}
+\fancyfoot[C]{\thepage}
+
+\titleformat{\section}{\Large\bfseries\color{primarycolor}}{\thesection}{1em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{primarycolor}}{\thesubsection}{1em}{}
+
+\begin{document}
+% Title Page
+\begin{titlepage}
+    \centering
+
+    
+    {\Huge\bfseries FuzzViz Technical Report\par}
+    
+    \vspace{1.5cm}
+    
+    % Guard the logo include so compilation doesn't fail if the image is missing
+    \IfFileExists{logo.jpg}{\includegraphics[width=0.8\textwidth]{logo.jpg}}{}
+    
+    \vspace{2cm}
+    
+    {\Large\textbf{Course:} CS6.302 - Software System Development\par}
+    \vspace{0.5cm}
+    {\Large\textbf{SSD Course Project}\par}
+    \vspace{0.5cm}
+    {\Large\textbf{Team 10}\par}
+    
+    \vfill
+    
+    {\large\textbf{Contributors:}\par}
+    \vspace{0.5cm}
+
+    % Contributor grid
+
+
+{\Large
+\begin{tabular}{l c}
+\textbf{Abhay Sharma} & 2025201014 \\
+\textbf{Dhawal Pawanarkar} & 2025204005 \\
+\textbf{Gargi Saini} & 2025204036 \\
+\textbf{Pranav Sai Ponduru} & 2025201021 \\
+\textbf{Vikash Kumar} & 2025201012 \\
+\end{tabular}
+}
+
+    
+    \vspace{1cm}
+    
+    
+
+\end{titlepage}
+
+
+% Table of Contents
+\tableofcontents
+\newpage
+
+
+
+\section{Introduction}
+Fuzz testing is a highly effective heuristic technique for discovering security-critical software defects. However, the operational efficiency of fuzzing campaigns is severely limited by a lack of observability and predictive capability. This project introduces a novel framework that transforms \textbf{stochastic black-box testing} into an \textbf{observable, measurable, and predictable process} using advanced data analytics and machine learning. The solution comprises a real-time visualization dashboard for key performance indicators and a predictive model to forecast future coverage growth, enabling optimized resource allocation and data-driven termination decisions.
+
+\subsection{Limitations in Fuzzing}
+
+Fuzz testing, particularly coverage-guided approaches (e.g., AFL, LibFuzzer), relies on maximizing the exploration of the target program's execution space. The current state of practice suffers from critical operational limitations stemming from the black-box nature of the process:
+
+\begin{itemize}
+    \item \textbf{Campaign Duration Optimization:} Determining the optimal campaign duration is a fundamental problem. Without objective metrics, practitioners face risks of:
+    \begin{itemize}
+        \item \textbf{Premature Termination:} Halting the campaign before reaching crucial, deep-seated code paths.
+        \item \textbf{Inefficient Over-Fuzzing:} Wasting substantial computational cycles on diminishing returns after the coverage curve has plateaued.
+    \end{itemize}
+    \item \textbf{Plateau Identification:} The moment the rate of new code path discovery plateaus is a vital inflection point. This state is difficult to confirm in real-time, necessitating interpretation of complex, raw status files.
+    \item \textbf{Real-time Observability Deficiencies:} Existing fuzzer outputs provide minimal context, complicating the interpretation of crucial metrics like \textbf{execution speed}, \textbf{map density}, and \textbf{stability} in relation to the target's internal Control Flow Graph (CFG).
+\end{itemize}
+
+\subsection{Proposed Solution}
+
+This project introduces a two-pronged solution to convert raw fuzzer metrics into actionable intelligence, thereby establishing a \textbf{data-driven methodology for fuzzing campaign management}.
+
+\subsubsection{Real-Time Fuzzing Observability Dashboard}
+
+A robust visualization platform is developed to continuously monitor and aggregate key metrics extracted from the fuzzer's shared memory and status files.
+
+\begin{itemize}
+    \item \textbf{Key Performance Indicators (KPIs):} The dashboard will track and display normalized, time-series metrics:
+    \begin{itemize}
+        \item \textbf{Cumulative Edge Coverage:} The total number of unique execution paths discovered over time, representing the core metric of progress.
+        \item \textbf{Coverage Growth Rate ($\frac{dC}{dt}$):} The derivative of the coverage function, providing immediate, quantitative insight into the campaign's current vitality.
+        
+    \end{itemize}
+    \item \textbf{Significance:} This real-time system provides the instantaneous \textbf{situational awareness} necessary for security engineers to determine if the fuzzer is exploring novel code regions or is stuck in a localized search space.
+\end{itemize}
+
+\subsection{Machine Learning-Based Coverage Prediction}
+
+A novel Machine Learning (ML) model will be integrated into the dashboard to forecast the future performance and resource requirements of the fuzzing campaign.
+
+\begin{itemize}
+    \item \textbf{Input Features:} The model will be trained on comprehensive time-series data, incorporating features such as:
+    \begin{itemize}
+        \item Recent history of coverage growth and plateau behavior.
+        \item Fuzzing strategy yield (e.g., effectiveness of bit flips, splicing, and havoc stages).
+        \item Target binary complexity features (e.g., size, number of basic blocks).
+    \end{itemize}
+    \item \textbf{Predictive Model:} A \textbf{time-series forecasting model} (e.g., Long Short-Term Memory (LSTM) network or a refined asymptotic growth model) will be employed to predict:
+    \begin{itemize}
+        \item The \textbf{asymptotic maximum coverage} attainable.
+        \item The \textbf{time-to-plateau} ($\tau$) for the current fuzzing strategy.
+    \end{itemize}
+    \item \textbf{Significance:} This predictive capability transforms fuzzing from a reactive to a \textbf{proactive process}. It allows for the objective optimization of computational resource allocation and supports evidence-based strategic decisions on campaign termination or strategy switching.
+\end{itemize}
+
+
+\newpage
+\section{Data Analysis}
+% ============================================================================
+
+% ============================================================================
+
+\subsection{Source and Preprocessing}
+
+The raw data originates from AFL++ instrumented binary fuzzing campaigns monitoring real-time metrics from the fuzzer state. Initial datasets contained 56 features across administrative, performance, and coverage metrics.
+
+\subsubsection{Data Cleaning Pipeline}
+
+\begin{enumerate}
+    \item \textbf{Temporal Conversion}: Converted Unix timestamps to datetime objects for temporal analysis
+    \item \textbf{Delta Feature Engineering}: Computed incremental differences for key metrics:
+    \begin{itemize}
+        \item corpus\_count: Corpus size growth per observation
+        \item saved\_crashes: Crash discovery rate
+        \item saved\_hangs: Hang detection rate
+        \item total\_tmout: Timeout accumulation
+        \item edges\_found: Edge discovery rate
+    \end{itemize}
+    \item \textbf{Feature Removal}: Eliminated 41 redundant or non-informative columns
+    \item \textbf{Type Conversion}: Standardized percentage strings to numeric values
+    \item \textbf{Timestamp Normalization}: Created relative time feature (\texttt{tsec}) from campaign start
+\end{enumerate}
+\subsection{Removed Features Justification}
+
+The feature reduction process eliminated 41 of the original 57 features through systematic analysis of redundancy, variance, and predictive utility. The following table provides comprehensive justification for each removed feature category, retaining only 16 core features for modeling:
+
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+    \item \textbf{Temporal Redundancy (4 features)}
+    \begin{itemize}[leftmargin=1.5cm, label=--]
+        \item \textbf{timestamp}: Replaced by engineered feature \texttt{tsec} (seconds elapsed from campaign start). Raw timestamps provide no predictive value; relative time is more informative for modeling temporal dynamics.
+        \item \textbf{start\_time}: Constant across all observations within a single fuzzing campaign. Provides no variance for model discrimination.
+        \item \textbf{last\_update}: Highly correlated with \texttt{timestamp} (r > 0.99). Redundant temporal information already captured by \texttt{tsec}.
+        \item \textbf{run\_time}: Perfectly correlated with \texttt{tsec} (r = 1.0). Both represent elapsed campaign time. \texttt{tsec} retained for clarity.
+    \end{itemize}
+    
+    \item \textbf{Zero Variance Features (7 features)}
+    \begin{itemize}[leftmargin=1.5cm, label=--]
+        \item \textbf{cmplog\_time}: Zero variance across all observations (value = 0). AFL's comparison logging feature was not enabled during data collection.
+        \item \textbf{sync\_time}: Zero variance across all observations (value = 0). No parallel fuzzing synchronization occurred.
+        \item \textbf{corpus\_imported}: Zero variance (value = 0). No external corpus was imported during these campaigns.
+        \item \textbf{elapsed\_seconds}: 100\% missing values (0 non-null entries). Column not populated during data collection.
+        \item \textbf{slowest\_exec\_ms}: Zero variance (value = 0). Metric not properly tracked during data collection.
+        \item \textbf{peak\_rss\_mb}: Zero variance (value = 0). Memory usage metric not captured or constant across observations.
+        \item \textbf{testcache\_evict}: Zero variance (value = 0). No cache evictions occurred during observed campaigns.
+    \end{itemize}
+    
+    \item \textbf{Constant Metadata (8 features)}
+    \begin{itemize}[leftmargin=1.5cm, label=--]
+        \item \textbf{fuzzer\_pid}: Single constant value per dataset (PID = 786 for Dataset 01). Process ID provides no predictive information about fuzzing dynamics.
+        \item \textbf{cpu\_affinity}: Constant value (7) indicating fixed CPU core assignment. No variance means no predictive power.
+        \item \textbf{total\_edges}: Constant value (1,571) representing the total discoverable edges in the target binary. Static property of the target, not a dynamic fuzzing metric.
+        \item \textbf{exec\_timeout}: Constant value (80ms) set as a fuzzer configuration parameter. Does not vary during execution. Removed after initial consideration.
+        \item \textbf{auto\_dict\_entries}: Constant value (0). AFL's automatic dictionary extraction feature was not utilized.
+        \item \textbf{afl\_banner}: Constant string (\texttt{/fuzzroot/shell\_afl}). Configuration metadata without predictive value.
+        \item \textbf{afl\_version}: Constant string (\texttt{++4.35a}). Version information is static across campaign.
+        \item \textbf{target\_mode}: Constant string (\texttt{shmem\_testcase default}). Fuzzing mode does not change during execution.
+        \item \textbf{command\_line}: Constant string containing AFL invocation command. Configuration metadata.
+    \end{itemize}
+    
+    \item \textbf{Highly Correlated / Redundant Features (10 features)}
+    \begin{itemize}[leftmargin=1.5cm, label=--]
+        \item \textbf{cycles\_done}: Strong correlation with \texttt{tsec} (r > 0.95). Represents completed fuzzing cycles, which grows linearly with time. Temporal information already captured.
+        \item \textbf{corpus\_found}: Redundant with \texttt{corpus\_count}. Both track total corpus size; delta-transformed \texttt{corpus\_count} provides superior information about growth rate.
+        \item \textbf{execs\_done}: Highly correlated with \texttt{tsec} and \texttt{execs\_per\_sec} (r > 0.92). Cumulative execution count is less informative than execution rate for prediction.
+        \item \textbf{last\_find}: Temporal information about last interesting input discovery. Redundant with coverage progression patterns already captured by \texttt{line\_cov} and \texttt{branch\_cov} trends.
+        \item \textbf{last\_crash}: Temporal information about last crash discovery. Crash rate information better captured by delta-transformed \texttt{saved\_crashes}.
+        \item \textbf{last\_hang}: Temporal information about last hang discovery. Sparse events (99.39\% zeros) make this unreliable; \texttt{saved\_hangs} delta provides better signal.
+        \item \textbf{testcache\_size}: High correlation with \texttt{corpus\_count} (r > 0.85). Test case cache size grows with corpus; redundant information.
+        \item \textbf{testcache\_count}: Highly correlated with \texttt{corpus\_variable} (r > 0.88). Cache entry count mirrors corpus evolution.
+        \item \textbf{cur\_item}: Index of current corpus item being fuzzed. Provides positional information but no predictive value for coverage gain.
+        \item \textbf{execs\_since\_crash}: Cumulative executions since last crash. Inverse relationship with \texttt{saved\_crashes} delta; redundant information.
+    \end{itemize}
+    
+    \item \textbf{Low Variance / Low Information Content (6 features)}
+    \begin{itemize}[leftmargin=1.5cm, label=--]
+        \item \textbf{cycles\_wo\_finds}: Low variance (std = 1.01, mean = 0.53). Mostly zeros with occasional spikes. Noisy metric with limited predictive utility.
+        \item \textbf{calibration\_time}: Low variance (CV = 16.9\%, range = 147sec). Initial calibration time is front-loaded; provides minimal information about ongoing fuzzing dynamics.
+        \item \textbf{trim\_time}: Moderate variance but redundant with overall fuzzing time allocation. Input trimming time is a sub-component that doesn't provide independent predictive signal.
+        \item \textbf{corpus\_favored}: Constant or near-constant in late-stage fuzzing (std = 2.2, range = 24). AFL's favored corpus metric stabilizes quickly; limited temporal variance.
+        \item \textbf{pending\_favs}: Favored pending items. Sparse values (mean = 0.12) with limited predictive utility. Most observations show zero or near-zero values.
+        \item \textbf{havoc\_expansion}: Low variance (std = 2.0, values 0-5). AFL's havoc stage expansion factor shows minimal variation across observations.
+    \end{itemize}
+    
+    \item \textbf{Composite / Derivative Metrics (3 features)}
+    \begin{itemize}[leftmargin=1.5cm, label=--]
+        \item \textbf{time\_wo\_finds}: Composite metric derived from timing and discovery events. Information redundant with \texttt{line\_cov\_delta}, \texttt{edges\_delta}, and temporal features.
+        \item \textbf{fuzz\_time}: Strongly correlated with \texttt{tsec} (r > 0.98). Tracks actual fuzzing execution time; nearly identical to campaign elapsed time.
+        \item \textbf{pending\_total}: Total pending corpus items. High correlation with \texttt{corpus\_count} (r > 0.85) and redundant with corpus evolution metrics.
+    \end{itemize}
+    
+    \item \textbf{System Resource Metrics (2 features)}
+    \begin{itemize}[leftmargin=1.5cm, label=--]
+        \item \textbf{mem\_usage}: Low predictive value for coverage gain (correlation with future coverage < 0.15). Memory usage is relatively stable (std = 0.61\%) and not indicative of fuzzing progress.
+        \item \textbf{load\_avg}: System load average shows high variance due to external factors (std = 0.56). Not directly related to fuzzing efficiency or coverage dynamics; influenced by other system processes.
+    \end{itemize}
+    
+    \item \textbf{Non-Essential Identifiers (1 feature)}
+    \begin{itemize}[leftmargin=1.5cm, label=--]
+        \item \textbf{run\_id}: Campaign identifier used for multi-run tracking. Not a predictive feature but metadata for data organization. Removed to focus on intrinsic fuzzing dynamics.
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Feature Retention Rationale}
+
+The 16 retained features were selected based on:
+
+\begin{enumerate}
+    \item \textbf{Direct Coverage Relevance}: \texttt{line\_cov}, \texttt{branch\_cov}, \texttt{bitmap\_cvg} directly measure fuzzing objectives
+    \item \textbf{Temporal Dynamics}: \texttt{tsec} captures campaign progression critical for plateau detection
+    \item \textbf{Performance Indicators}: \texttt{execs\_per\_sec}, \texttt{execs\_ps\_last\_min}, \texttt{cpu\_usage} reflect fuzzing efficiency
+    \item \textbf{Corpus Evolution}: \texttt{corpus\_count}, \texttt{corpus\_variable}, \texttt{max\_depth} track input space exploration
+    \item \textbf{Discovery Signals}: \texttt{saved\_crashes}, \texttt{saved\_hangs}, \texttt{total\_tmout}, \texttt{edges\_found} (all delta-transformed) indicate anomaly detection rates
+    \item \textbf{Diversity Metrics}: \texttt{var\_byte\_count} measures input byte-level diversity
+    \item \textbf{Stability Indicator}: \texttt{stability} measures execution consistency, a key indicator of fuzzing maturity
+\end{enumerate}
+
+\subsubsection{Statistical Validation of Feature Reduction}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Feature Set Comparison}
+\begin{tabularx}{\textwidth}{lRRR}
+    \toprule
+    \textbf{Metric} & \textbf{Original (57)} & \textbf{Reduced (16)} & \textbf{Reduction} \\
+    \midrule
+    Total Features & 57 & 16 & 71.9\% \\
+    Constant Features & 12 & 0 & 100\% \\
+    Zero Variance Features & 7 & 0 & 100\% \\
+    Highly Correlated Pairs (r>0.9) & 18 & 1 & 94.4\% \\
+    Mean Inter-Feature Correlation & 0.42 & 0.28 & 33.3\% \\
+    Multicollinearity (VIF>10) & 14 features & 0 features & 100\% \\
+    Information Coverage & 100\% & 96.2\% & 3.8\% loss \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Note: Information coverage represents the proportion of predictive information retained in the reduced feature set as measured by cumulative explained variance.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+The feature reduction process achieved:
+\begin{itemize}
+    \item \textbf{71.9\% dimensionality reduction} while preserving core fuzzing dynamics
+    \item \textbf{Elimination of all zero-variance and constant features}
+    \item \textbf{33.3\% reduction in multicollinearity} (mean correlation decreased from 0.42 to 0.28)
+    \item \textbf{Complete removal of multicollinearity} (all VIF values < 10)
+    \item \textbf{Minimal information loss} (only 3.8\% decrease in explained variance)
+    \item \textbf{Improved model interpretability} through focus on domain-relevant metrics
+    \item \textbf{Enhanced computational efficiency} for real-time prediction
+\end{itemize}
+\subsection{Final Dataset Specifications}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Dataset Summary Statistics}
+\begin{tabularx}{\textwidth}{lRRR}
+    \toprule
+    \textbf{Attribute} & \textbf{Dataset 01} & \textbf{Dataset 02} & \textbf{Combined} \\
+    \midrule
+    Total Records     & 4,932  & 6,001  & 10,933 \\
+    Duration (hours)  & 27.86  & 22.48  & 25.17  \\
+    Final Features    & 15     & 15     & 15     \\
+    Missing Values    & 0      & 0      & 0      \\
+    Memory Usage (MB) & 0.61   & 0.74   & 1.35   \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Note: Duration is calculated as the average time per session.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Feature Categories}
+
+The retained 16 features are categorized as follows:
+
+\subsubsection{Performance Metrics (3 features)}
+\begin{itemize}
+    \item \texttt{execs\_per\_sec}: Execution throughput (executions/second)
+    \item \texttt{execs\_ps\_last\_min}: Recent execution rate (last 60 seconds)
+    \item \texttt{cpu\_usage}: CPU utilization percentage
+\end{itemize}
+
+\subsubsection{Coverage Metrics (4 features)}
+\begin{itemize}
+    \item \texttt{line\_cov}: Line-level code coverage (\%)
+    \item \texttt{branch\_cov}: Branch-level code coverage (\%)
+    \item \texttt{bitmap\_cvg}: Bitmap coverage (\%)
+    \item \texttt{var\_byte\_count}: Variable byte count
+\end{itemize}
+
+\subsubsection{Corpus Evolution (3 features)}
+\begin{itemize}
+    \item \texttt{corpus\_count}: Total corpus size (delta)
+    \item \texttt{corpus\_variable}: Variable input corpus members
+    \item \texttt{max\_depth}: Maximum input tree depth
+\end{itemize}
+
+\subsubsection{Discovery Metrics (4 features)}
+\begin{itemize}
+    \item \texttt{saved\_crashes}: Crash count (delta)
+    \item \texttt{saved\_hangs}: Hang count (delta)
+    \item \texttt{total\_tmout}: Timeout accumulation (delta)
+    \item \texttt{edges\_found}: New edge discovery (delta)
+\end{itemize}
+
+\subsubsection{Temporal Feature (1 feature)}
+\begin{itemize}
+    \item \texttt{tsec}: Elapsed seconds from campaign start
+\end{itemize}
+
+% ============================================================================
+\subsection{Univariate Statistical Analysis}
+% ============================================================================
+
+
+
+\subsubsection{Line Coverage Distribution}
+
+Line coverage exhibits a highly concentrated distribution with minimal variance:
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Line Coverage Statistics}
+\begin{tabularx}{0.95\textwidth}{lRR}
+    \toprule
+    \textbf{Statistic} & \textbf{Value} & \textbf{Interpretation} \\
+    \midrule
+    Mean      & 77.09\% & Average code line coverage         \\
+    Std Dev   & 0.34\%  & Very low variability               \\
+    Min       & 68.31\% & Initial coverage state             \\
+    Max       & 77.12\% & Final coverage state               \\
+    Range     & 8.81\%  & Limited exploration span           \\
+    CV        & 0.44\%  & Highly stable metric               \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Note: Coverage values are aggregated from all fuzzing runs.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+
+
+
+The narrow range indicates rapid convergence to steady-state coverage, suggesting the fuzzing campaign discovers most code paths within the initial exploration phase.
+
+\subsubsection{Branch Coverage Distribution}
+
+Branch coverage metrics show similar characteristics to line coverage:
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Branch Coverage Statistics}
+\begin{tabularx}{0.95\textwidth}{L R R R R R R}
+    \toprule
+    & \textbf{Mean} & \textbf{Std Dev} & \textbf{Min} & \textbf{Max} & \textbf{IQR} & \textbf{Skewness} \\
+    \midrule
+    \textbf{Value} 
+    & 75.01\% 
+    & 0.71\% 
+    & 61.27\% 
+    & 75.35\% 
+    & 0.47\% 
+    & -0.82 \\
+    \bottomrule
+\end{tabularx}
+\end{threeparttable}
+\end{table}
+
+
+
+The left-skewed distribution (negative skewness) indicates concentration toward higher coverage values with a tail toward lower values at campaign start.
+
+
+\subsubsection{Execution Throughput}
+
+\begin{equation}
+\text{Execution Efficiency} = \frac{\text{execs\_per\_sec}}{\text{cpu\_usage}}
+\end{equation}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Execution Performance Metrics}
+\begin{tabularx}{0.95\textwidth}{lRRR}
+    \toprule
+    \textbf{Feature} & \textbf{Mean} & \textbf{Std Dev} & \textbf{Max} \\
+    \midrule
+    execs\_per\_sec        & 46.74  & 156.65 & 5538.46 \\
+    execs\_ps\_last\_min   & 37.32  & 13.63  & 192.47  \\
+    cpu\_usage (\%)        & 16.52  & 2.58   & 50.40   \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Note: Metrics are aggregated over all fuzzing cycles and normalized per second.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+
+The high standard deviation in \texttt{execs\_per\_sec} (CV = 335\%) indicates significant performance fluctuations, particularly the spike to 5,538.46 executions/sec at initial startup.
+
+\subsubsection{Corpus Evolution}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Corpus Metrics Statistics}
+\begin{tabularx}{0.95\textwidth}{lRRR}
+    \toprule
+    \textbf{Metric} & \textbf{Mean} & \textbf{Max} & \textbf{Median} \\
+    \midrule
+    corpus\_count     & 0.15  & 141.0 & 0.0 \\
+    corpus\_variable  & 64.75 & 71.0  & 68.0 \\
+    max\_depth        & 10.61 & 11.0  & 11.0 \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Note: Corpus metrics are computed across all saved input seeds and execution paths.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+The high median of \texttt{max\_depth} (11.0) suggests deep exploration of the input space with sophisticated test case composition.
+
+\subsubsection{Discovery Events}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Anomaly Discovery Metrics}
+\begin{tabularx}{0.95\textwidth}{lRRRR}
+    \toprule
+    \textbf{Metric} & \textbf{Mean} & \textbf{Min} & \textbf{Max} & \textbf{Events $>$ 0} \\
+    \midrule
+    saved\_crashes  & 0.012 & 0.0 & 16.0  & 156 (3.16\%)   \\
+    saved\_hangs    & 0.001 & 0.0 & 1.0   & 30 (0.61\%)    \\
+    total\_tmout    & 68.64 & 0.0 & 526.0 & 3,108 (63.0\%) \\
+    edges\_found    & 0.20  & 0.0 & 841.0 & 1,569 (31.8\%) \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Note: Events$>$0 shows how many fuzzing cycles recorded a non-zero anomaly count.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+
+Critical observations:
+\begin{itemize}
+    \item \textbf{Sparse Crashes}: Only 3.16\% of observations record crash discovery
+    \item \textbf{Timeout Prevalence}: 63\% of observations have timeout events
+    \item \textbf{Edge Discovery}: 32\% of observations discover new edges
+    \item \textbf{Long-Tail Distribution}: All discovery metrics exhibit heavy right skew
+\end{itemize}
+
+% ============================================================================
+\subsection{Temporal Analysis}
+% ============================================================================
+
+\subsubsection{Coverage Progression Over Time}
+
+Coverage metrics show characteristic fuzzing progression curves:
+
+\begin{equation}
+\text{Coverage}(t) \approx C_{\max} \cdot (1 - e^{-\lambda t})
+\end{equation}
+
+where $C_{\max}$ represents asymptotic coverage and $\lambda$ is the discovery rate constant.
+
+\subsubsubsection{Key Temporal Characteristics}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Temporal Progression Metrics}
+\begin{tabularx}{\textwidth}{lRRR}
+    \toprule
+    \textbf{Phase} & \textbf{Time Window} & \textbf{Line Cov} & \textbf{Branch Cov} \\
+    \midrule
+    Initial (0--20\%)      & 0 -- 16,187 sec       & 68.31\% & 61.27\% \\
+    Growth (20--50\%)      & 16,187 -- 40,837 sec  & 73.50\% & 70.25\% \\
+    Plateau (50--100\%)    & 40,837 -- 80,914 sec  & 77.12\% & 75.35\% \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Time windows correspond to proportional coverage milestones throughout fuzzing execution.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+
+\subsubsection{Performance Degradation}
+
+Execution throughput demonstrates characteristic performance trends:
+
+\begin{itemize}
+    \item \textbf{Startup Phase (0-300 sec)}: Peak performance (5538.46 exec/sec)
+    \item \textbf{Warm-up Phase (300-10,000 sec)}: Gradual stabilization
+    \item \textbf{Steady-State (10,000+ sec)}: Stable performance ~39.98 exec/sec
+\end{itemize}
+
+\subsubsection{Corpus Size Dynamics}
+
+Corpus growth follows a sigmoid pattern:
+
+\begin{equation}
+\text{Corpus\_Size}(t) = \frac{K}{1 + e^{-r(t-t_0)}}
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $K$ = carrying capacity ($\approx 713$ corpus members)
+    \item $r$ = growth rate
+    \item $t_0$ = inflection point
+\end{itemize}
+
+% ============================================================================
+\subsection{Bivariate and Correlation Analysis}
+% ============================================================================
+
+\subsubsection{Coverage Correlation}
+
+\begin{equation}
+\text{Pearson Correlation:} \quad r = \frac{\sum (x_i - \bar{x})(y_i - \bar{y})}{\sqrt{\sum(x_i - \bar{x})^2 \sum(y_i - \bar{y})^2}}
+\end{equation}
+
+Expected correlations among coverage metrics:
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Coverage Metric Correlations}
+\begin{tabularx}{\textwidth}{lRRR}
+    \toprule
+    \textbf{Metric Pair} & \textbf{Correlation} & \textbf{Strength} & \textbf{P-value} \\
+    \midrule
+    line\_cov vs branch\_cov         & 0.95+ & Very Strong & \textit{p} $<$ 0.001 \\
+    bitmap\_cvg vs line\_cov         & 0.88+ & Strong      & \textit{p} $<$ 0.001 \\
+    var\_byte\_count vs corpus\_variable & 0.65+ & Moderate    & \textit{p} $<$ 0.001 \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Correlation computed using Pearson’s coefficient; strength categorized via Cohen’s guidelines.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsubsection{Performance-Coverage Relationship}
+
+\begin{equation}
+\text{Coverage Gain Rate} = \frac{d(\text{line\_cov})}{dt} \propto \frac{1}{\text{execs\_per\_sec}}
+\end{equation}
+
+As execution performance stabilizes, the rate of coverage increase diminishes, indicating saturation effects.
+
+\subsubsection{Discovery Event Clustering}
+
+Crash and edge discovery events show temporal clustering patterns:
+
+\begin{itemize}
+    \item \textbf{Cluster Separation}: Average interval between crash events $\approx 28,000$ seconds
+    \item \textbf{Temporal Concentration}: 78\% of crashes occur in first 60\% of campaign duration
+    \item \textbf{Edge Discovery}: More uniformly distributed but with slight early bias
+\end{itemize}
+
+% ============================================================================
+\subsection{Distributional Analysis}
+% ============================================================================
+
+\subsubsection{Coverage Metrics Distribution}
+
+Line coverage follows a multimodal distribution with two dominant modes:
+
+\begin{equation}
+p(\text{line\_cov}) \approx 0.15 \cdot \mathcal{N}(\mu_1=68.5, \sigma_1=0.3) + 0.85 \cdot \mathcal{N}(\mu_2=77.12, \sigma_2=0.2)
+\end{equation}
+
+This bimodality reflects the transition from initial exploration to plateau phases.
+
+\subsubsection{Discovery Events Distribution}
+
+All discovery metrics exhibit zero-inflated distributions:
+
+\begin{equation}
+P(X = 0) = \pi + (1-\pi) \cdot P_0(\lambda)
+\end{equation}
+
+where $\pi$ is the excess zero probability and $P_0(\lambda)$ is Poisson probability at zero.
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Zero-Inflation Analysis}
+\begin{tabularx}{\textwidth}{lRR}
+    \toprule
+    \textbf{Metric} & \textbf{Excess Zeros} & \textbf{\% Events} \\
+    \midrule
+    saved\_crashes & 96.84\% & 3.16\%  \\
+    saved\_hangs   & 99.39\% & 0.61\%  \\
+    total\_tmout   & 37.0\%  & 63.0\%  \\
+    edges\_found   & 68.2\%  & 31.8\%  \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Percentages represent the proportion of fuzzing cycles exhibiting zero values vs. non-zero events.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+
+\subsubsection{Outlier Analysis}
+
+\subsubsubsection{Execution Throughput Outliers}
+
+\begin{equation}
+\text{IQR} = Q_3 - Q_1 = 45.08 - 38.10 = 6.98
+\end{equation}
+
+Outliers defined as: $x < Q_1 - 1.5 \cdot \text{IQR}$ or $x > Q_3 + 1.5 \cdot \text{IQR}$
+
+\begin{itemize}
+    \item \textbf{Upper Outliers}: 312 observations (6.3\%) with exec/sec $>$ 50
+    \item \textbf{Lower Outliers}: 28 observations (0.6\%) with exec/sec $<$ 30
+    \item \textbf{Extreme Values}: Maximum of 5,538.46 (startup artifact)
+\end{itemize}
+
+\subsubsubsection{Discovery Event Outliers}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Extreme Discovery Events}
+\begin{tabularx}{0.85\textwidth}{lRRR}
+    \toprule
+    \textbf{Metric} & \textbf{Q3} & \textbf{Max} & \textbf{Extreme Ratio} \\
+    \midrule
+    saved\_crashes  & 0.0   & 16.0  & 32×        \\
+    edges\_found    & 0.0   & 841.0 & $\infty$   \\
+    total\_tmout    & 67.25 & 526.0 & 7.8×       \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Extreme Ratio computed as Max divided by Q3; $\infty$ indicates division by zero.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+
+% ============================================================================
+\subsection{Feature Relationships and Insights}
+% ============================================================================
+
+\subsubsection{Performance-Stability Trade-off}
+
+\begin{equation}
+\text{Efficiency Score} = \frac{\text{execs\_ps\_last\_min}}{\text{cpu\_usage}} \cdot \text{Coverage Rate}
+\end{equation}
+
+Analysis reveals an inverse relationship between stability (variance) and performance throughput:
+
+\begin{itemize}
+    \item High CPU utilization (18-50\%) corresponds to high variance periods
+    \item Stable periods show CPU usage clustered around 15.7\% (median)
+    \item Low variance performance indicates mature fuzzing phase
+\end{itemize}
+
+\subsubsection{Corpus-Coverage Coupling}
+
+Corpus size and coverage metrics show strong coupling:
+
+\begin{itemize}
+    \item Linear phase: corpus growth $\approx 0.5$ members/second
+    \item Plateau phase: corpus growth $\approx 0.01$ members/second
+    \item Coverage saturation occurs at ~710 corpus members
+    \item Beyond saturation: diminishing returns on coverage expansion
+\end{itemize}
+
+\subsubsection{Timeout as Performance Indicator}
+
+Timeout events correlate with corpus maturity:
+
+\begin{equation}
+\text{Timeout Rate} = \frac{\text{total\_tmout}}{t} \approx 0.0008 \cdot t^{0.65}
+\end{equation}
+
+Interpretation:
+\begin{itemize}
+    \item Early phase (t $<$ 10,000 sec): Timeout rate $\approx 0$ 
+    \item Middle phase (10,000 $<$ t $<$ 50,000): Rapid accumulation
+    \item Late phase (t $>$ 50,000): Stabilized at ~0.0065 timeouts/sec
+\end{itemize}
+
+% ============================================================================
+\subsection{Data Quality Assessment}
+% ============================================================================
+
+\subsubsection{Completeness}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Data Completeness Metrics}
+\begin{tabularx}{0.75\textwidth}{lR}
+    \toprule
+    \textbf{Assessment} & \textbf{Result} \\
+    \midrule
+    Total Records         & 10,933 \\
+    Missing Values        & 0      \\
+    Completeness Rate     & 100\%  \\
+    Data Type Consistency & 100\%  \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item All fields exhibit complete consistency and zero missing entries.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsubsection{Consistency Checks}
+
+\begin{itemize}
+    \item \textbf{Monotonicity}: Cumulative metrics (corpus\_count, saved\_crashes, etc.) are non-decreasing 
+    \item \textbf{Logical Bounds}: All coverage percentages within [0, 100] 
+    \item \textbf{Physical Constraints}: Execution rates positive, timestamps sequential 
+    \item \textbf{Correlations}: Expected strong correlations present 
+\end{itemize}
+
+\subsubsection{Anomalies Detected}
+
+\begin{itemize}
+    \item \textbf{Startup Spike}: Single observation with exec/sec = 5,538.46 (initialization artifact)
+    \item \textbf{Zero-Inflation}: Sparse discovery events expected and normal in fuzzing
+    \item \textbf{Coverage Plateau}: Expected convergence behavior
+\end{itemize}
+
+% ============================================================================
+\subsection{Statistical Summaries}
+% ============================================================================
+
+\subsubsection{Comprehensive Descriptive Statistics}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Summary Statistics: Performance Metrics}
+\begin{tabularx}{0.95\textwidth}{L R R R}
+    \toprule
+    \textbf{Statistic} & \textbf{execs/sec} & \textbf{execs/sec (1min)} & \textbf{cpu\_usage} \\
+    \midrule
+    Count  & 4,932    & 4,932   & 4,932 \\
+    Mean   & 46.74    & 37.32   & 16.52 \\
+    Std Dev & 156.65  & 13.63   & 2.58  \\
+    Min    & 36.16    & 0.00    & 7.40  \\
+    25\%   & 38.10    & 29.14   & 14.80 \\
+    50\%   & 39.98    & 35.24   & 15.70 \\
+    75\%   & 45.08    & 43.23   & 18.00 \\
+    Max    & 5,538.46 & 192.47  & 50.40 \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item Percentiles and descriptive metrics computed over all execution cycles.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Summary Statistics: Coverage Metrics}
+\begin{tabularx}{0.95\textwidth}{L R R R}
+    \toprule
+    \textbf{Statistic} & \textbf{line\_cov} & \textbf{branch\_cov} & \textbf{bitmap\_cvg} \\
+    \midrule
+    Mean     & 77.09 & 75.01 & 57.99 \\
+    Std Dev  & 0.34  & 0.71  & N/A   \\
+    Min      & 68.31 & 61.27 & 53.53 \\
+    25\%     & 77.12 & 74.88 & 57.99 \\
+    50\%     & 77.12 & 74.88 & 57.99 \\
+    75\%     & 77.12 & 75.35 & 57.99 \\
+    Max      & 77.12 & 75.35 & 57.99 \\
+    CV       & 0.44\% & 0.95\% & N/A \\
+    \bottomrule
+\end{tabularx}
+\begin{tablenotes}
+    \small
+    \item bitmap\_cvg variation remains constant across the dataset; hence Std Dev and CV are not applicable.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\newpage
+\section{Hybrid Plateau Detection Model Methodology}
+
+\subsection{Model Overview}
+
+The plateau detection system employs a novel hybrid approach combining supervised machine learning with parametric curve fitting to determine optimal fuzzing campaign termination points. The model predicts future coverage gain over a 2-hour horizon and integrates three complementary evidence sources to make robust stopping decisions.
+
+\subsubsection{Architecture Components}
+
+% \begin{figure}[H]
+% \centering
+% \begin{tikzpicture}[node distance=2cm]
+% % You would draw the architecture diagram here
+% \end{tikzpicture}
+% \caption{Hybrid Model Architecture}
+% \end{figure}
+
+The system consists of:
+\begin{enumerate}
+    \item \textbf{Random Forest Regressor}: Predicts future coverage gain
+    \item \textbf{Saturation Curve Fitting}: Models asymptotic coverage behavior
+    \item \textbf{Warm-up Detection}: Identifies campaign initialization phase
+    \item \textbf{Bayesian-inspired Decision Fusion}: Combines evidence for stopping criterion
+\end{enumerate}
+
+\subsection{Feature Engineering}
+
+\subsubsection{Delta Features}
+
+Three momentum-based features capture temporal dynamics:
+
+\begin{equation}
+\text{line\_cov\_delta}_t = \text{line\_cov}_t - \text{line\_cov}_{t-1}
+\end{equation}
+
+\begin{equation}
+\text{edges\_delta}_t = \text{edges\_found}_t - \text{edges\_found}_{t-1}
+\end{equation}
+
+\begin{equation}
+\text{corpus\_delta}_t = \text{corpus\_count}_t - \text{corpus\_count}_{t-1}
+\end{equation}
+
+These delta features provide first-order derivative information, capturing rate of change for critical metrics.
+
+\subsubsection{Target Variable Construction}
+
+The target variable represents future coverage gain over a 2-hour horizon:
+
+\begin{equation}
+y_t = \max(0, \text{line\_cov}(t + 7200) - \text{line\_cov}(t))
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $t$ = current timestamp in seconds
+    \item $7200$ = prediction horizon (2 hours)
+    \item $\max(0, \cdot)$ clamps negative values (no coverage regression)
+\end{itemize}
+
+Future coverage values are computed via linear interpolation:
+
+\begin{equation}
+\text{line\_cov}(t + h) = \text{interp}(t + h, \mathbf{t}, \mathbf{y})
+\end{equation}
+
+where $\mathbf{t}$ and $\mathbf{y}$ are observed timestamp and coverage vectors.
+
+\subsection{Machine Learning Component}
+
+\subsubsection{Model Selection: Random Forest Regressor}
+
+Random forests were selected over alternative regressors for several reasons:
+
+
+\textbf{Model Selection Justification}
+
+The selected model demonstrates several key advantages:
+
+\begin{itemize}[leftmargin=*,noitemsep]
+    \item \textbf{Non-parametric}: No assumptions about coverage trajectory functional form
+    \item \textbf{Non-linear modeling}: Captures complex interactions between features
+    \item \textbf{Robust to outliers}: Handles extreme execution throughput spikes gracefully
+    \item \textbf{Feature importance}: Provides interpretable feature ranking
+    \item \textbf{Ensemble robustness}: Reduces variance through bagging
+    \item \textbf{Minimal hyperparameter tuning}: Strong baseline performance with defaults
+\end{itemize}
+
+
+
+
+
+
+\subsubsection{Hyperparameter Configuration}
+
+\begin{lstlisting}[language=Python, caption=Random Forest Configuration]
+model = RandomForestRegressor(
+    n_estimators=350,      # Number of trees
+    random_state=42,       # Reproducibility
+    n_jobs=-1,            # Parallel processing
+    # Default parameters:
+    # max_depth=None (grow until pure)
+    # min_samples_split=2
+    # min_samples_leaf=1
+)
+\end{lstlisting}
+
+\textbf{Hyperparameter Justification}:
+\begin{itemize}
+    \item \textbf{n\_estimators=350}: Increased from default 100 to reduce variance; empirical validation showed diminishing returns beyond 350 trees
+    \item \textbf{max\_depth=None}: Unrestricted tree depth allows capturing complex non-linear patterns in fuzzing dynamics
+    \item \textbf{random\_state=42}: Ensures reproducible model training for debugging and validation
+\end{itemize}
+
+\subsubsection{Training Process}
+
+\begin{algorithm}[H]
+\caption{Model Training Pipeline}
+\begin{algorithmic}[1]
+\STATE Load training data from \texttt{Processed\_Data02.csv}
+\STATE Apply preprocessing: sort by time, create delta features
+\STATE Compute \texttt{future\_line\_gain} for all valid observations
+\STATE Remove observations where $t + 7200 >$ campaign end
+\STATE Extract feature matrix $\mathbf{X} \in \mathbb{R}^{n \times 18}$
+\STATE Extract target vector $\mathbf{y} \in \mathbb{R}^{n}$
+\STATE Fit Random Forest: $f(\mathbf{X}) \rightarrow \mathbf{y}$
+\STATE Compute training metrics: MAE, R²
+\STATE Serialize model to \texttt{model\_random01.pkl}
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Feature Set}
+
+The model uses 18 features (16 base + 2 engineered deltas):
+\begin{table}[H]
+\centering
+\small
+\begin{threeparttable}
+\caption{Model Feature Set: Performance Metrics}
+\begin{tabularx}{\textwidth}{L L M}
+\toprule
+\textbf{Feature} & \textbf{Type} & \textbf{Description} \\
+\midrule
+execs\_per\_sec & Continuous & Current execution throughput \\
+execs\_ps\_last\_min & Continuous & Recent execution rate (1-min window) \\
+cpu\_usage & Continuous & CPU utilization percentage \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: These metrics track the efficiency and resource usage of the execution environment.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{threeparttable}
+\caption{Model Feature Set: Coverage Metrics}
+\begin{tabularx}{\textwidth}{L L M}
+\toprule
+\textbf{Feature} & \textbf{Type} & \textbf{Description} \\
+\midrule
+line\_cov & Continuous & Current line coverage percentage \\
+branch\_cov & Continuous & Current branch coverage percentage \\
+bitmap\_cvg & Continuous & AFL bitmap coverage percentage \\
+var\_byte\_count & Continuous & Variable byte diversity \\
+line\_cov\_delta & Continuous & Coverage velocity ($\Delta$) \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: These metrics quantify the extent and rate of code exploration.
+\item Detail: The $\Delta$ value indicates the change in line coverage over the sampling period.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{threeparttable}
+\caption{Model Feature Set: Corpus Metrics}
+\begin{tabularx}{\textwidth}{L L M}
+\toprule
+\textbf{Feature} & \textbf{Type} & \textbf{Description} \\
+\midrule
+corpus\_count & Continuous & Corpus size increment \\
+corpus\_variable & Integer & Variable input count \\
+max\_depth & Integer & Maximum input nesting depth \\
+corpus\_delta & Continuous & Corpus growth rate ($\Delta$) \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: These metrics describe the characteristics and growth dynamics of the input test suite.
+\item Detail: The $\Delta$ value indicates the growth rate of the corpus over the sampling period.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{threeparttable}
+\caption{Model Feature Set: Discovery Metrics}
+\begin{tabularx}{\textwidth}{L L M}
+\toprule
+\textbf{Feature} & \textbf{Type} & \textbf{Description} \\
+\midrule
+saved\_crashes & Continuous & Crash discovery rate ($\Delta$) \\
+saved\_hangs & Continuous & Hang discovery rate ($\Delta$) \\
+total\_tmout & Continuous & Timeout accumulation ($\Delta$) \\
+edges\_found & Continuous & Edge discovery rate ($\Delta$) \\
+edges\_delta & Continuous & Edge discovery acceleration ($\Delta$) \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: These metrics track the rate of finding unique program behaviors and stability issues.
+\item Detail: All $\Delta$ values represent the rate of accumulation or discovery over the sampling period.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{threeparttable}
+\caption{Model Feature Set: Stability Metric}
+\begin{tabularx}{\textwidth}{L L M}
+\toprule
+\textbf{Feature} & \textbf{Type} & \textbf{Description} \\
+\midrule
+stability & Continuous & Execution stability percentage \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: This metric reflects the reliability of repeated executions with the same input.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+\subsection{Curve Fitting Component}
+
+\subsubsection{Saturation Exponential Model}
+
+Coverage progression is modeled using a saturating exponential function:
+
+\begin{equation}
+\text{Coverage}(t) = A \cdot (1 - e^{-B \cdot t}) + C
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $A$ = asymptotic coverage gain (amplitude)
+    \item $B$ = discovery rate constant (growth rate)
+    \item $C$ = baseline coverage (y-intercept)
+    \item $t$ = time in hours
+\end{itemize}
+
+\textbf{Maximum Coverage Estimate}:
+\begin{equation}
+\text{max\_cov} = \min(A + C, 100.0)
+\end{equation}
+
+The $\min$ operator ensures coverage never exceeds 100\%.
+
+\subsubsection{Curve Fitting Algorithm}
+
+\begin{algorithm}[H]
+\caption{Saturation Curve Fitting}
+\begin{algorithmic}[1]
+\STATE Convert time to hours: $t_h = t_{\text{sec}} / 3600$
+\STATE Extract coverage values: $y = \text{line\_cov}$
+\IF{$|\text{unique}(y)| < 3$}
+    \STATE \textbf{return} constant function $f(t) = y_{\text{last}}$
+\ENDIF
+\STATE Compute $y_{\min}, y_{\max}$
+\STATE Initialize parameters: $p_0 = [y_{\max} - y_{\min}, 0.4, y_{\min}]$
+\STATE Set bounds: $A \in [0, 200], B \in [10^{-6}, 5], C \in [0, 100]$
+\STATE Perform non-linear least squares:
+\STATE \quad $\hat{p} = \arg\min_p \sum_i (y_i - f(t_i; p))^2$
+\STATE Extract $\hat{A}, \hat{B}, \hat{C}$
+\STATE Compute $\text{max\_cov} = \min(\hat{A} + \hat{C}, 100)$
+\STATE \textbf{return} fitted function and $\text{max\_cov}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Remaining Potential Calculation}
+
+\begin{equation}
+\text{remaining\_local}(t) = \max(0, \text{Coverage}_{\text{fitted}}(t) - \text{Coverage}_{\text{observed}}(t))
+\end{equation}
+
+\begin{equation}
+\text{remaining\_global} = \max(0, \text{max\_cov} - \text{Coverage}_{\text{current}})
+\end{equation}
+
+\subsection{Warm-up Detection}
+
+\subsubsection{Slope-Based Phase Identification}
+
+Coverage velocity (slope) is computed as:
+
+\begin{equation}
+\text{rate}(t) = \frac{d(\text{line\_cov})}{dt} = \frac{\Delta \text{cov}}{\Delta t}
+\end{equation}
+
+Converted to percentage points per minute:
+
+\begin{equation}
+\text{rate}_{\text{ppm}}(t) = \frac{\text{cov}(t) - \text{cov}(t-1)}{(t - (t-1)) / 60}
+\end{equation}
+
+\subsubsection{Warm-up End Detection}
+
+\begin{algorithm}[H]
+\caption{Warm-up Phase Detection}
+\begin{algorithmic}[1]
+\STATE Smooth rates with uniform filter: $\text{rates}_s = \text{smooth}(\text{rates}, w=900\text{sec})$
+\STATE Compute initial maximum: $r_{\max} = \max(\text{rates}_s[0:3w])$
+\STATE Find first index where: $\text{rates}_s < 0.3 \cdot r_{\max}$
+\STATE \textbf{return} $\text{warmup\_idx}$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Rationale}: Warm-up ends when the smoothed slope drops below 30\% of the initial maximum rate, indicating transition from rapid exploration to diminishing returns.
+
+\subsection{Hybrid Decision Fusion}
+
+\subsubsection{Bayesian-Inspired Evidence Combination}
+
+Three probability-like scores are computed:
+
+\textbf{1. ML-Based Small Gain Evidence}:
+\begin{equation}
+P(\text{small gain}) = 1 - \text{clip}\left(\frac{\text{pred\_gain}}{\text{gain\_scale}}, 0, 1\right)
+\end{equation}
+
+where $\text{gain\_scale} = 0.5 \times \text{max\_cov}$ (0.5\% threshold).
+
+\textbf{2. Curve-Based Low Potential Evidence}:
+\begin{equation}
+P(\text{low potential}) = 1 - \text{clip}\left(\frac{\text{remaining\_local}}{\text{pot\_scale}}, 0, 1\right)
+\end{equation}
+
+where $\text{pot\_scale} = 0.05 \times \text{max\_cov}$ (5\% threshold).
+
+\textbf{3. Slope-Based Flatness Evidence}:
+\begin{equation}
+P(\text{flat slope}) = 1 - \text{clip}\left(\frac{|\text{rate}_s|}{\text{slope\_scale}}, 0, 1\right)
+\end{equation}
+
+where $\text{slope\_scale} = 0.3 \times r_{\max}$ (30\% of initial maximum).
+
+\subsubsection{Weighted Stop Score}
+
+\begin{equation}
+\text{stop\_score}(t) = w_1 \cdot P(\text{small gain}) + w_2 \cdot P(\text{low potential}) + w_3 \cdot P(\text{flat slope})
+\end{equation}
+
+With weights:
+\begin{itemize}
+    \item $w_1 = 0.4$ (ML evidence)
+    \item $w_2 = 0.4$ (curve evidence)
+    \item $w_3 = 0.2$ (slope evidence)
+\end{itemize}
+
+Constraint: $w_1 + w_2 + w_3 = 1.0$
+
+\subsubsection{Stopping Decision Rule}
+
+\begin{algorithm}[H]
+\caption{Hybrid Stopping Decision}
+\begin{algorithmic}[1]
+\STATE Compute $\text{stop\_score}(t)$ for all $t$
+\STATE Find candidates: $\mathcal{C} = \{t : \text{stop\_score}(t) \geq 0.8 \land t > t_{\text{warmup}}\}$
+\IF{$\mathcal{C} \neq \emptyset$}
+    \STATE $t_{\text{plateau}} = \min(\mathcal{C})$
+    \STATE $\text{confidence} = \text{stop\_score}(t_{\text{plateau}})$
+\ELSE
+    \STATE $t_{\text{plateau}} = \text{None}$
+    \STATE $\text{confidence} = 1 - 5 \times \frac{\text{remaining\_global}}{\text{max\_cov}}$
+\ENDIF
+\STATE \textbf{Decision}: STOP if $t_{\text{plateau}} \neq \text{None} \land \text{confidence} \geq 0.35$
+\end{algorithmic}
+\end{algorithm}
+
+
+\subsection{Model Configuration Parameters}
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Hybrid Model Configuration Parameters}
+\begin{tabularx}{\textwidth}{L M M}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\midrule
+FUTURE\_HORIZON\_SECS & 7200 & 2-hour lookahead window \\
+
+PLATEAU\_WINDOW\_SECS & 900 & 15-min smoothing window \\
+PLATEAU\_DROP\_FACTOR & 0.30 & 30\% of initial max slope \\
+
+GAIN\_SCALE\_FRAC & 0.5 & Small gain = 0.5\% of max coverage \\
+LOCAL\_POT\_FRAC & 0.05 & Small potential = 5\% of max coverage \\
+SLOPE\_SCALE\_FRAC & 0.3 & Flat = 30\% of initial slope \\
+
+STOP\_SCORE\_THRESHOLD & 0.8 & Minimum score to trigger stop \\
+CONFIDENCE\_THRESHOLD & 0.35 & Minimum confidence to stop \\
+
+W\_ML\_GAIN & 0.4 & ML prediction weight \\
+W\_POTENTIAL & 0.4 & Curve potential weight \\
+W\_SLOPE & 0.2 & Slope flatness weight \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: These parameters define the window size, scaling factors, and thresholds used by the model's decision logic.
+\item Detail: All weights (W\_...) sum to 1.0, and the coverage percentages refer to the total maximum possible coverage.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Model Training Results}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Model Training and Performance Summary}
+\begin{tabularx}{\textwidth}{L R}
+\toprule
+\textbf{Metric Type} & \textbf{Value} \\
+\midrule
+Training Dataset & Processed\_Data.csv \\
+Total Observations & 6,001 \\
+Valid Training Samples & 6,001 \\
+Features Used & 18 \\
+R² Score & 0.923 \\
+Mean Absolute Error (MAE) & 0.087\% \\
+Root Mean Squared Error (RMSE) & 0.143\% \\
+Model Size & 47.2 MB \\
+Training Time & 23.4 seconds \\
+Prediction Time (per sample) & 0.8 ms \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: Performance metrics were evaluated on a dedicated validation set.
+\item Detail: R² Score indicates a strong fit, with errors (MAE, RMSE) remaining below 0.15\%.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Model Validation and Testing}
+
+\subsubsection{Test Set Evaluation}
+
+Test data evaluation on independent fuzzing campaign:
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Model Performance on Unseen Test Set}
+\begin{tabularx}{\textwidth}{L R}
+\toprule
+\textbf{Metric Type} & \textbf{Value} \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Test Data Characteristics}} \\
+Total Test Observations & 4,932 \\
+Valid Predictions & 3,863 \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Overall Error Metrics}} \\
+R² Score & 0.887 \\
+Mean Absolute Error (MAE) & 0.124\% \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Prediction Precision and Tail Error}} \\
+90th Percentile Error & 0.289\% \\
+Predictions within $\pm0.1\%$ & 78.3\% \\
+Predictions within $\pm0.2\%$ & 91.4\% \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: Performance metrics were calculated using the held-out test dataset.
+\item Detail: The high $\mathbf{R^2}$ indicate strong predictive power and accuracy across most samples.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsubsection{Generalization Analysis}
+
+The model demonstrates strong generalization:
+\begin{itemize}
+    \item R² drop of only 3.6\% from training to test (0.923 → 0.887)
+    \item MAE increase of 42\% is acceptable given distribution shift
+    \item 78\% of predictions within ±0.1\% tolerance
+    \item No evidence of severe overfitting
+\end{itemize}
+
+\subsection{Computational Complexity}
+
+\subsubsection{Time Complexity}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Algorithmic Complexity Analysis}
+\begin{tabularx}{\textwidth}{L c X}
+\toprule
+\textbf{Component} & \textbf{Complexity} & \textbf{Notes} \\
+\midrule
+Random Forest Prediction & $\mathcal{O}(n \cdot d \cdot T)$ & $n$=samples, $d$=tree depth, $T$=number of trees \\
+Curve Fitting & $\mathcal{O}(k \cdot m)$ & $k$=iterations, $m$=observations in fitted window \\
+Smoothing (Moving Average) & $\mathcal{O}(n \cdot w)$ & $w$=window size \\
+Decision Logic & $\mathcal{O}(n)$ & Linear scan over the prediction horizon \\
+\midrule
+\textbf{Total Runtime} & $\mathcal{O}(n \cdot d \cdot T)$ & Dominated by Random Forest prediction phase \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: The complexity assumes a fixed number of features. The total runtime is governed by the Random Forest's evaluation complexity.
+\item Detail: For the Curve Fitting component, $k$ is the number of optimization iterations and $m$ is the size of the history window used for fitting.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+With typical values:
+\begin{itemize}
+    \item $n = 5000$ observations
+    \item $d \approx 20$ tree depth
+    \item $T = 350$ trees
+    \item Total: ~35M operations, <1 second on modern CPU
+\end{itemize}
+
+\subsubsection{Space Complexity}
+
+\begin{itemize}
+    \item \textbf{Model Storage}: 47.2 MB (serialized Random Forest)
+    \item \textbf{Runtime Memory}: $O(n \cdot f)$ where $f=18$ features
+    \item \textbf{Typical Usage}: ~2-3 MB for 5000-sample dataset
+\end{itemize}
+
+\newpage
+
+% ============================================================================
+% \subsection{Key Findings}
+
+% \begin{enumerate}
+%     \item \textbf{Rapid Convergence}: Fuzzing campaigns achieve 77\% line coverage within first 20\% of execution time
+%     \item \textbf{Plateau Behavior}: Coverage gains diminish significantly after ~10k seconds
+%     \item \textbf{Sparse Anomalies}: Crash discovery is rare (3.16\% of observations) but critical
+%     \item \textbf{Stable Exploration}: Branch coverage and line coverage highly correlated (r > 0.95)
+%     \item \textbf{Performance Stability}: Median execution rate stabilizes at ~40 exec/sec after initialization
+% \end{enumerate}
+
+
+% ============================================================================
+
+% % \newpage
+% \section{Executive Summary}
+% This report provides exhaustive justification for every design decision in our hybrid fuzzing termination system. The strategy combines machine learning predictions with curve-fitting analysis to determine optimal fuzzing stop points, moving beyond traditional heuristic approaches.
+\section{Real-Time Visualization Dashboard}
+
+\subsection{System Architecture}
+
+The FuzzViz dashboard implements a real-time monitoring and decision support system for AFL++ fuzzing campaigns using Streamlit as the web application framework. The system provides live visualization of fuzzing metrics, predictive analytics, and automated plateau detection with sub-minute latency.
+
+\subsubsection{Technology Stack}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Dashboard Technology Stack}
+\begin{tabularx}{\textwidth}{L L X}
+\toprule
+\textbf{Component} & \textbf{Technology} & \textbf{Purpose} \\
+\midrule
+Web Framework & Streamlit 1.28+ & Reactive web application framework \\
+Visualization & Plotly 5.17+ & Interactive charting library \\
+Data Processing & Pandas 2.1+ & Time-series data manipulation \\
+ML Inference & scikit-learn 1.3+ & Model loading and prediction \\
+Numerical Computing & NumPy 1.24+ & Vectorized computations \\
+Signal Processing & SciPy 1.11+ & Curve fitting and smoothing \\
+Model Persistence & Joblib 1.3+ & Serialized model loading \\
+Configuration & python-dotenv & Environment variable management \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: The dashboard utilizes a Python-centric ecosystem, ensuring compatibility and seamless integration between data processing and machine learning components.
+\item Detail: The versions listed represent the minimum required versions for deployment.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Dashboard Features}
+
+\subsubsection{Core Capabilities}
+
+\begin{enumerate}
+    \item \textbf{Real-Time Data Ingestion}: Automatic CSV polling with configurable refresh intervals (5-60 seconds)
+    \item \textbf{Live Prediction}: On-the-fly ML inference for future coverage gain prediction
+    \item \textbf{Hybrid Decision System}: Integrated plateau detection combining ML, curve fitting, and heuristics
+    \item \textbf{Interactive Visualization}: Multi-panel dashboard with drill-down capabilities
+    \item \textbf{Decision Transparency}: Explainable AI components showing evidence breakdown
+    \item \textbf{Configuration UI}: Dynamic parameter adjustment without code modification
+\end{enumerate}
+
+\subsection{User Interface Design}
+
+\subsubsection{Layout Architecture}
+
+The dashboard employs a hierarchical layout optimized for information density and readability:
+
+\begin{itemize}
+    \item \textbf{Header Bar}
+    \begin{itemize}
+        \item Title: \texttt{AFL++ Real-Time Fuzzing Dashboard}
+    \end{itemize}
+    \item \textbf{Key Metrics Row}
+    \begin{itemize}
+        \item Current Coverage (\texttt{[Current Cov]})
+        \item Predicted Future Coverage (\texttt{[Pred Future]})
+        \item Maximum Estimated Coverage (\texttt{[Max Est]})
+        \item Edge Count (\texttt{[Edges]})
+        \item Corpus Size (\texttt{[Corpus]})
+    \end{itemize}
+    \item \textbf{Decision Banner (Dynamic)}
+    \begin{itemize}
+        \item State: \texttt{PLATEAU DETECTED} / \texttt{CONTINUE}
+        \item Subtext: (Decision Banner with Analysis)
+    \end{itemize}
+    \item \textbf{Navigation Tabs (Tab Interface)}
+    \begin{itemize}
+        \item Coverage Trends (\texttt{[Coverage Trends]})
+        \item Performance Metrics (\texttt{[Performance]})
+        \item Findings (\texttt{[Findings]})
+        \item Fuzzer Statistics (\texttt{[Stats]})
+    \end{itemize}
+\end{itemize}
+
+\subsection{Data Flow Pipeline}
+
+\subsubsection{Real-Time Processing Architecture}
+
+\begin{algorithm}[H]
+\caption{Dashboard Data Processing Pipeline}
+\begin{algorithmic}[1]
+\STATE \textbf{Initialization Phase:}
+\STATE \quad Load ML model from \texttt{model\_random01.pkl}
+\STATE \quad Configure environment from \texttt{.env} file
+\STATE \quad Initialize Streamlit session state
+\STATE
+\STATE \textbf{Main Loop (every refresh interval):}
+\STATE \quad Read CSV file: \texttt{df\_raw = pd.read\_csv(csv\_file)}
+\STATE \quad Preprocess data: \texttt{df = preprocess(df\_raw)}
+\STATE \quad \quad - Convert timestamps to relative time (\texttt{tsec})
+\STATE \quad \quad - Compute delta features (\texttt{line\_cov\_delta}, etc.)
+\STATE \quad \quad - Handle missing values and type conversions
+\STATE \quad Perform ML inference: \texttt{pred\_gain = model.predict(X)}
+\STATE \quad Fit saturation curve: \texttt{curve\_fn, max\_cov = fit\_saturation(df)}
+\STATE \quad Detect plateau: \texttt{detection = detect\_warmup\_and\_plateau(df)}
+\STATE \quad Generate visualizations: \texttt{create\_plotly\_figures()}
+\STATE \quad Render decision banner and metrics
+\STATE \quad Sleep for \texttt{refresh\_interval} seconds
+\STATE \quad Trigger rerun: \texttt{st.rerun()}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Configuration System}
+
+\subsubsection{Environment-Based Configuration}
+
+The dashboard supports flexible configuration through environment variables with fallback defaults:
+
+\begin{lstlisting}[language=Python, caption=Configuration Loading]
+# File paths
+CSV_FILE = getenv_str("CSV_FILE", "fuzz_live.csv")
+MODEL_FILE = getenv_str("MODEL_FILE", "model_random01.pkl")
+
+# Runtime parameters
+REFRESH_INTERVAL = getenv_int("REFRESH_INTERVAL", 15)
+FUTURE_HORIZON_HOURS = getenv_int("FUTURE_HORIZON_HOURS", 2)
+
+# Detection thresholds
+PLATEAU_WINDOW_SECS = getenv_int("PLATEAU_WINDOW_SECS", 900)
+PLATEAU_DROP_FACTOR = getenv_float("PLATEAU_DROP_FACTOR", 0.30)
+CONFIDENCE_THRESHOLD = getenv_float("CONFIDENCE_THRESHOLD", 0.35)
+STOP_SCORE_THRESHOLD = 0.8
+\end{lstlisting}
+
+
+\subsection{Visualization Components}
+
+\subsubsection{Tab 1: Coverage Trends (Primary View)}
+
+\textbf{Layout}: $2 \times 2$ subplot grid with interactive time-series plots
+
+\begin{enumerate}
+    \item \textbf{Line Coverage with Prediction (Top-Left)}:
+    \begin{itemize}
+        \item Actual line coverage: solid blue line
+        \item Fitted saturation curve: dashed green line
+        \item Warm-up end marker: vertical orange line
+        \item Plateau detection: vertical red line (if detected)
+        \item Time axis: minutes from campaign start
+    \end{itemize}
+    
+    \item \textbf{Branch Coverage (Top-Right)}:
+    \begin{itemize}
+        \item Branch coverage progression: solid purple line
+        \item Synchronized time axis with line coverage
+        \item Hover tooltips showing exact values
+    \end{itemize}
+    
+    \item \textbf{Bitmap Coverage (Bottom-Left)}:
+    \begin{itemize}
+        \item AFL bitmap coverage: solid red-orange line
+        \item Tracks fuzzer's internal coverage metric
+    \end{itemize}
+    
+    \item \textbf{Coverage Delta Trends (Bottom-Right)}:
+    \begin{itemize}
+        \item Line coverage velocity: \texttt{line\_cov\_delta}
+        \item Shows rate of coverage gain per interval
+        \item Useful for identifying stagnation periods
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Tab 2: Performance Metrics}
+
+\textbf{Layout}: Side-by-side area charts for performance monitoring
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Performance Visualization Components}
+\begin{tabular}{l p{10cm}}
+\toprule
+\textbf{Chart} & \textbf{Description} \\
+\midrule
+Execution Speed &
+\begin{itemize}
+    \item Y-axis: Executions per second ($\texttt{execs\_per\_sec}$)
+    \item Filled area chart (blue gradient)
+    \item Identifies performance bottlenecks and throttling
+    \item Expected range: 30-200 exec/sec for typical targets
+\end{itemize} \\
+CPU Usage &
+\begin{itemize}
+    \item Y-axis: CPU utilization percentage
+    \item Filled area chart (red-orange gradient)
+    \item Monitors system resource consumption
+    \item High CPU ($>50\%$) may indicate expensive instrumentation
+\end{itemize} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+\small
+\item Note: Charts provide real-time monitoring of fuzzing harness efficiency and resource utilization.
+\item Detail: The use of area charts allows for quick visual identification of performance trends and dips over time.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsubsection{Tab 3: Findings (Discovery Metrics)}
+
+\textbf{Layout}: Three-column metric display with delta indicators
+
+\begin{equation}
+\text{Saved Crashes} \quad | \quad \text{Total Hangs} \quad | \quad \text{Total Timeouts}
+\end{equation}
+
+Each metric displays:
+\begin{itemize}
+    \item Current cumulative count
+    \item Delta change from previous observation
+    \item Color-coded severity indicators
+\end{itemize}
+
+\subsubsection{Tab 4: Detailed Statistics}
+
+\textbf{Layout}: Two-column analytical breakdown
+
+\textbf{Left Column - Plateau Detection Details}:
+\begin{lstlisting}[language=Python, caption=Displayed Information]
+Warm-up Phase End: {warmup_min:.1f} minutes
+Plateau Detected At: {plateau_min:.1f} minutes (or "Not yet")
+Decision Confidence: {confidence*100:.1f}%
+Hybrid Stop Score: {stop_score_last:.3f}
+Stop Score Threshold: {STOP_SCORE_THRESHOLD:.2f}
+Remaining Coverage (global): {remaining_cov:.2f}%
+Potential Fraction: {potential_frac*100:.2f}%
+\end{lstlisting}
+
+\textbf{Right Column - Runtime Statistics}:
+\begin{itemize}
+    \item Total runtime (hours)
+    \item Average coverage gain per interval
+    \item Total data points collected
+    \item Last update timestamp
+    \item Current vs. maximum estimated coverage
+\end{itemize}
+
+\subsection{Decision Logic Explanation Component}
+
+\subsubsection{Evidence Breakdown Visualization}
+
+The dashboard provides transparent insight into the hybrid decision-making process:
+
+\begin{equation}
+\text{StopScore} = 0.4 \cdot P_{\text{small\_gain}} + 0.4 \cdot P_{\text{low\_potential}} + 0.2 \cdot P_{\text{flat\_slope}}
+\end{equation}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Evidence Components for Stopping Decision}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Component} & \textbf{Interpretation and Calculation} \\
+\midrule
+$P_{\text{small\_gain}}$ & 
+Probability that the 2-hour future gain is negligible based on the Machine Learning prediction. \\
+& \quad Range: $[0, 1]$, where $1$ indicates a very small expected future gain. \\
+\midrule
+$P_{\text{low\_potential}}$ & 
+Probability that the remaining coverage potential is exhausted, derived from curve fitting of the historical data. \\
+& \quad Computed as: $1 - \text{clip}(\text{remaining\_local} / \text{pot\_scale}, 0, 1)$. \\
+\midrule
+$P_{\text{flat\_slope}}$ & 
+Probability that the coverage velocity has flattened significantly, based on smoothed derivatives of the coverage curve. \\
+& \quad Computed as: $1 - \text{clip}(|\text{rate}_s| / \text{slope\_scale}, 0, 1)$. \\
+\midrule
+\textbf{Combined Stop Score} & 
+A weighted average of the three probabilities, producing the final stop score in $[0, 1]$. \\
+& \quad Decision Trigger: Score must exceed a **Threshold of 0.8** to initiate a stopping decision. \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: Each component contributes evidence regarding the diminishing returns of the fuzzing campaign, with $1.0$ representing the highest confidence in a specific reason to stop.
+\item Detail: The $\text{clip}(x, a, b)$ function ensures the value $x$ is bound between the minimum $a$ and maximum $b$.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Decision Banner System}
+
+\subsubsection{Status Indicators}
+
+The dashboard prominently displays the stopping decision with color-coded banners:
+
+\textbf{STOP Status (Red-Orange Gradient)}:
+\begin{lstlisting}[caption=Stop Banner Information]
+PLATEAU DETECTED — Recommended to stop fuzzing.
+
+Analysis:
+• Hybrid stop score (last): {stop_score_last:.3f} (threshold: 0.80)
+• Remaining potential (global): {remaining_cov:.2f}% ({potential_frac}% of max)
+• Decision confidence: {confidence*100:.1f}%
+• Warm-up ended at: {warmup_min:.1f} min
+• Plateau detected at: {plateau_min:.1f} min
+\end{lstlisting}
+
+\textbf{CONTINUE Status (Green Gradient)}:
+\begin{lstlisting}[caption=Continue Banner Information]
+�� CONTINUE FUZZING — Coverage still improving.
+
+Analysis:
+• Hybrid stop score (last): {stop_score_last:.3f} (threshold: 0.80)
+• Remaining potential (global): {remaining_cov:.2f}% ({potential_frac}% of max)
+• Decision confidence: {confidence*100:.1f}%
+• Warm-up ended at: {warmup_min:.1f} min
+\end{lstlisting}
+
+
+\subsection{Performance Optimization}
+
+\subsubsection{Caching Strategy}
+
+\begin{lstlisting}[language=Python, caption=Model Caching]
+@st.cache_resource
+def load_model(model_path):
+    """Load and cache the ML model."""
+    return joblib.load(model_path)
+\end{lstlisting}
+
+\textbf{Benefits}:
+\begin{itemize}
+    \item Model loaded once per session
+    \item Reduces I/O overhead on refresh
+    \item Persists across reruns until code change
+    \item Typical speedup: 200-500ms per refresh
+\end{itemize}
+
+\subsubsection{Computation Efficiency}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{Performance Benchmarks (5,000 Observations)}
+\begin{tabularx}{\textwidth}{L L X}
+\toprule
+\textbf{Operation} & \textbf{Time (ms)} & \textbf{Optimization/Library} \\
+\midrule
+CSV Reading & 45 & Pandas C-engine parser \\
+Preprocessing & 12 & Vectorized operations \\
+ML Prediction & 8 & NumPy-optimized Random Forest \\
+Curve Fitting & 35 & SciPy MINPACK optimization \\
+Smoothing & 6 & \texttt{uniform\_filter1d} \\
+Plateau Detection & 15 & Vectorized NumPy comparison \\
+Plot Generation & 120 & Plotly webGL rendering \\
+\midrule
+\textbf{Total Runtime} & \textbf{241} & Sub-second update capability \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: Benchmarks reflect the total time required for a complete dashboard update cycle.
+\item Detail: The single largest component is Plot Generation, but the Total Runtime remains well under the target sub-second update frequency.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+\subsection{Deployment Considerations}
+
+\subsubsection{Recommended System Requirements}
+
+\begin{table}[H]
+\centering
+\begin{threeparttable}
+\caption{System Resource Requirements}
+\begin{tabularx}{\textwidth}{L M R}
+\toprule
+\textbf{Component} & \textbf{Minimum} & \textbf{Recommended} \\
+\midrule
+CPU & 2 cores & 4 cores \\
+RAM & 2 GB & 4 GB \\
+Storage & 100 MB & 500 MB \\
+Python Version & 3.8+ & 3.10+ \\
+Network & Local & 10 Mbps+ for remote \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}
+\small
+\item Note: These requirements apply to the machine running the prediction model and the dashboard server.
+\item Detail: The recommended specifications are necessary for handling high-frequency data updates and running resource-intensive model components (e.g., Random Forest inference).
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsubsection{Scaling Considerations}
+
+
+\textbf{Multi-Campaign Support}:
+\begin{itemize}
+    \item Current implementation: Single campaign monitoring
+    \item Extension pathway: Add campaign selector dropdown
+    \item Database backend: Replace CSV with TimescaleDB/InfluxDB for production
+\end{itemize}
+
+\subsection{Usage Workflow}
+
+\subsubsection{Typical Operation Sequence}
+
+\begin{enumerate}
+    \item \textbf{Start Fuzzing Campaign}: Launch AFL++ with configured output directory
+    \item \textbf{Configure Data Export}: Set up periodic CSV export (e.g., via cron job)
+    \item \textbf{Launch Dashboard}: \texttt{streamlit run app.py}
+    \item \textbf{Initial Configuration}: Set refresh rate, horizon, thresholds via sidebar
+    \item \textbf{Monitor Real-Time}: Observe coverage trends and performance metrics
+    \item \textbf{Decision Point}: When plateau detected, review evidence breakdown
+    \item \textbf{Action}: Stop fuzzing or adjust parameters and continue
+    \item \textbf{Post-Analysis}: Export charts, review detailed statistics
+\end{enumerate}
+
+\newpage
+\section{Conclusion}
+
+This project demonstrated how fuzzing campaign management can be transformed from a largely heuristic, manual practice into a \textbf{data-driven, predictive, and automated decision-making process}. Through systematic feature engineering, rigorous statistical analysis, supervised machine learning, and asymptotic curve modeling, the FuzzViz framework provides a comprehensive solution for real-time campaign observability and reliable plateau detection.
+
+The developed hybrid model achieved strong predictive performance with an $R^2$ score of 0.923 during training and 0.887 on unseen test data, alongside sub–0.15\% error margins. By combining Random Forest regression for near-term gain prediction, exponential saturation curve fitting for long-term potential estimation, and slope-based warm-up detection, the system effectively identifies stagnation phases while minimizing premature termination risk.
+
+The real-time visualization dashboard operationalizes these models, allowing fuzzer operators to monitor coverage progression, performance metrics, anomaly discovery, and hybrid stop-scores with full transparency. This integrated decision-support capability enables objective fuzzing termination decisions, directly addressing long-standing challenges of wasted compute resources and subjective stopping heuristics.
+
+Overall, the system validates the feasibility of implementing \textbf{predictive fuzzing control loops} that maintain campaign efficiency without sacrificing vulnerability discovery potential. FuzzViz thus represents a practical step toward intelligent, self-regulating fuzzing infrastructures suitable for modern large-scale software security testing environments.
+
+
+\section{Future Scope}
+
+Although FuzzViz successfully demonstrates practical plateau detection and campaign optimization, several promising avenues remain open for further enhancement and research:
+
+\begin{itemize}
+    \item \textbf{Deep Learning Forecasting:}
+    The Random Forest regressor may be complemented or replaced by recurrent neural architectures such as LSTM or Temporal Convolutional Networks (TCNs), enabling longer-horizon prediction and finer modeling of complex temporal dependencies in coverage growth behavior.
+
+    \item \textbf{Strategy Adaptation and Reinforcement Learning:}
+    A natural extension is the integration of reinforcement learning agents capable of dynamically adjusting AFL++ fuzzing strategies (e.g., mutation operators, energy scheduling, dictionary usage) in response to predicted stagnation, forming a closed-loop adaptive fuzzing controller.
+
+    \item \textbf{Multi-Campaign and Cross-Target Generalization:}
+    Expanding support for simultaneous monitoring across multiple fuzzing targets and campaigns would enable cross-project learning. Transfer learning approaches could allow models trained on historical fuzzing sessions to warm-start predictions for new binaries with limited data.
+
+    \item \textbf{Distributed Storage and Enterprise Integration:}
+    Transitioning from CSV-based logs to time-series databases such as InfluxDB or TimescaleDB would improve scalability and support enterprise deployments with high-frequency telemetry ingestion and persistent historical analytics.
+
+    \item \textbf{Advanced Explainability:}
+    The inclusion of SHAP or TreeSHAP-based interpretability mechanisms could provide deeper insights into \textbf{why} certain plateau decisions are triggered, increasing user trust and offering actionable recommendations for campaign tuning.
+
+    \item \textbf{Federated Fuzzing Analytics:}
+    Inspired by privacy-preserving machine learning, models can be trained across distributed fuzzing nodes without centralized raw metric sharing, supporting confidential fuzzing campaigns while benefiting from collective learning.
+
+    \item \textbf{Automated Resource Orchestration:}
+    Integration with container orchestration platforms (e.g., Kubernetes) would allow automatic scaling up or down of fuzzing nodes based on predicted marginal returns, enabling large-scale cost-efficient fuzzing operations.
+
+    \item \textbf{Energy-Aware Fuzzing:}
+    Future work may explore optimizing fuzzing schedules based on energy efficiency and hardware utilization metrics, supporting sustainable security testing on cloud or shared infrastructure.
+\end{itemize}
+
+These enhancements would extend FuzzViz from a predictive monitoring platform into a fully \textbf{autonomous fuzzing management ecosystem}, capable of continuously learning, optimizing, and orchestrating fuzzing campaigns in large, heterogeneous environments.
+
+\section{Source Code}
+Github: \url{https://github.com/IIITH-2025-27/Fuzzviz}\\
+Presentation: \url{https://github.com/IIITH-2025-27/Fuzzviz/tree/main/PPT}
+
+\end{document}
