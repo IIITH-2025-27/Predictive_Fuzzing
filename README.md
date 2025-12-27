@@ -62,10 +62,10 @@ The dashboard provides real-time views of:
 All metrics update live, allowing data-driven stopping decisions instead of arbitrary time limits.  
 
 ## Contributors
-**Abhay Sharma** – 2025201014  
-**Dhawal Pawanarkar** – 2025204005  
-**Gargi Saini** – 2025204036  
-**Pranav Sai Ponduru** – 2025201021  
-**Vikash Kumar** – 2025201012  
+**Abhay Sharma** 
+**Dhawal Pawanarkar**
+**Gargi Saini**
+**Pranav Sai Ponduru**
+**Vikash Kumar**
 
 
